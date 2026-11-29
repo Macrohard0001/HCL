@@ -43,6 +43,7 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="2,1" />
             <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
@@ -86,14 +87,37 @@
                 BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                 BorderThickness="0,0,1,0">
             <DockPanel>
-                <!-- 汉堡按钮（折叠 224 ↔ 48） -->
-                <Button x:Name="Hamburger" DockPanel.Dock="Top" Width="48" Height="48"
-                        HorizontalAlignment="Left" Background="Transparent"
-                        BorderThickness="0" Click="Hamburger_Click"
-                        ToolTip="{DynamicResource S.Nav.Home}">
-                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE700;"
-                               FontSize="16" />
-                </Button>
+                <!-- 汉堡按钮（折叠 224 ↔ 48）。
+                     v0.16.12：Button → ToggleButton —— 此前是普通 Button，所有侧栏标签
+                     的 Visibility 绑定 `IsChecked ElementName=Hamburger` 从未生效
+                     （Button 没有 IsChecked，绑定静默失败：窄轨标签不隐藏、展开态提示
+                     失效）。ToggleButton + 内联模板保持 Win10 无框外观，IsChecked 真
+                     驱动全部标签可见性。 -->
+                <ToggleButton x:Name="Hamburger" DockPanel.Dock="Top" Width="48" Height="48"
+                              HorizontalAlignment="Left" IsChecked="True"
+                              Background="Transparent" BorderThickness="0" Focusable="False"
+                              Click="Hamburger_Click"
+                              ToolTip="{DynamicResource S.Nav.Home}">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                    SnapsToDevicePixels="True">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE700;"
+                                           FontSize="16" HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background"
+                                            Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="False">
+                                    <Setter Property="Opacity" Value="0.75" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
 
                 <!-- 底部：设置 / 关于 -->
                 <ListBox x:Name="FooterNav" DockPanel.Dock="Bottom" Background="Transparent"
@@ -153,11 +177,12 @@
                                             <StackPanel>
                                                 <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
                                                               HorizontalContentAlignment="Left" Background="Transparent"
-                                                              BorderThickness="0" Padding="8,10">
+                                                              BorderThickness="0" Padding="8,10" Cursor="Hand">
                                                     <DockPanel>
                                                         <TextBlock DockPanel.Dock="Left" Width="40" FontFamily="Segoe MDL2 Assets"
                                                                    Text="&#xE896;" FontSize="16" VerticalAlignment="Center" />
-                                                        <TextBlock Text="{TemplateBinding Header}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{TemplateBinding Header}" VerticalAlignment="Center"
+                                                                   Visibility="{Binding IsChecked, ElementName=Hamburger, Converter={StaticResource BoolToVis}}" />
                                                     </DockPanel>
                                                 </ToggleButton>
                                                 <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed"

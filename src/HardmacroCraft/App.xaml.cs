@@ -60,9 +60,14 @@ public partial class App : Application
             {
                 Services.BootLogger.Error(
                     $"异常风暴保护触发：同一异常 {StormWindow.TotalSeconds}s 内第 {repeats} 次，停止弹窗（仍记录 crash.log）");
-                // 已知自愈场景：Metro 壳页面宿主类异常 → 回退 Fluent，重启即恢复
+                // 已知自愈场景 ①：Metro 壳页面宿主类异常 → 回退 Fluent，重启即恢复
+                // v0.16.12 ②：Metro 模式下任何同签名异常风暴（60s 内 ≥ 阈值）都视为
+                // Metro 字典组合 / 壳的问题 —— 自动回退 Fluent。风暴期间异常被静默
+                // 兜底 = 界面"只能看不能用"的死局（用户实测反馈），必须给出自愈出路。
                 var healed = false;
-                if (ex.Message.Contains("Page can have only Window or Frame"))
+                if (ex.Message.Contains("Page can have only Window or Frame")
+                    || string.Equals(AppSettings.Instance.ThemeStyle, "metro",
+                        StringComparison.OrdinalIgnoreCase))
                 {
                     try
                     {
@@ -260,12 +265,15 @@ public partial class App : Application
     {
         // 拖动/点击滚动条本身时不干预
         if (e.OriginalSource is ScrollBar) return;
+        // 已被更上游的定向处理器（如 Metro 侧栏直连滚轮）接管时不重复处理
+        if (e.Handled) return;
 
         var sv = (ScrollViewer)sender;
 
-        // 触控板惯性产生的小步长：交给默认链路（SmoothScroll 的目标式动画对
-        // 高频小步长反而迟钝），仅处理常规滚轮格（±120 倍数）
-        if (e.Delta == 0 || Math.Abs(e.Delta) % 120 != 0) return;
+        // v0.16.12：不再要求整格（±120 倍数）—— 高分辨率滚轮 / 精密触控板每格
+        // delta 常为非 120 倍数（如 ±53、±13），旧整格过滤会让这类设备整页滚动
+        // 全部失效（"侧栏滚轮还是有问题"的第二根因）。任意 delta 按比例换算步长。
+        if (e.Delta == 0) return;
 
         // 隧道路由（根→叶）：若鼠标位置与本滚动器之间还有更内层的 ScrollViewer，
         // 交给它处理（它先滚，滚不动才轮到我）

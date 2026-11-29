@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using HardmacroCraft.Services;
 using MahApps.Metro.Controls;
@@ -91,6 +92,19 @@ public partial class MetroMainWindow : MetroWindow
         // v0.16.7：运行中深浅色切换（设置页 / 跟随系统）同步窗控钮样式
         App.MetroVariantChanged += _ => SyncWindowButtonsTheme();
 
+        // v0.16.12：侧栏滚轮直连 —— 不再依赖"内层 ListBox 空滚轮器让位 → 外层
+        // PaneScroll 兜底"的多级事件链（v0.16.1 / v0.16.4 两次修复后用户实测仍有
+        // 失效场景）。鼠标在侧栏任意位置时直接手动滚 PaneScroll，一步到位；
+        // App 全局兜底处理器看到 e.Handled 后自动让位（不重复滚动）。
+        PaneBorder.PreviewMouseWheel += (_, e) =>
+        {
+            if (PaneScroll.ScrollableHeight <= 0 || e.Delta == 0) return;
+            var step = e.Delta / 120.0 * 90.0; // 与全局默认 90px/格 同手感
+            PaneScroll.ScrollToVerticalOffset(
+                Math.Clamp(PaneScroll.VerticalOffset - step, 0, PaneScroll.ScrollableHeight));
+            e.Handled = true;
+        };
+
         // fix7：Esc 返回主页（与 Fluent 壳同款）
         PreviewKeyDown += (_, e) =>
         {
@@ -116,6 +130,7 @@ public partial class MetroMainWindow : MetroWindow
             {
                 Services.BootLogger.Error(
                     $"Metro 壳导航失败 [{pageType.Name}]: " + Services.BootLogger.Format(navEx));
+                ShowNavError(pageType, navEx); // v0.16.12：内容区给出可见错误，不再无提示留白
             }
             // 两个列表互斥选中（同页在另一列表保持空选）
             var other = sender == NavList ? FooterNav : NavList;
@@ -175,10 +190,38 @@ public partial class MetroMainWindow : MetroWindow
         catch { }
     }
 
-    /// <summary>汉堡按钮：折叠 224px 完整窗格 ↔ 48px 窄轨（窄轨隐藏标签）。</summary>
+    /// <summary>
+    /// 汉堡按钮：折叠 224px 完整窗格 ↔ 48px 窄轨（窄轨隐藏标签）。
+    /// v0.16.12：ToggleButton.IsChecked 驱动（展开=选中）；侧栏标签的可见性绑定
+    /// 也挂在同一 IsChecked 上（此前 Button 无 IsChecked，绑定全数失效）。
+    /// </summary>
     private void Hamburger_Click(object sender, RoutedEventArgs e)
     {
-        PaneBorder.Width = PaneBorder.Width > 48 ? 48 : 224;
+        var expanded = (sender as ToggleButton)?.IsChecked != false;
+        PaneBorder.Width = expanded ? 224 : 48;
+    }
+
+    /// <summary>
+    /// v0.16.12：导航失败的可见兜底页 —— 此前导航异常只落日志，内容区无提示留白，
+    /// 用户侧表现为"点了没反应"。给出页面名 + 摘要信息，引导查看 crash.log。
+    /// </summary>
+    private void ShowNavError(Type pageType, Exception ex)
+    {
+        try
+        {
+            PageHost.Content = new System.Windows.Controls.Page
+            {
+                Content = new System.Windows.Controls.TextBlock
+                {
+                    Text = $"页面加载失败：{pageType.Name}\n\n{ex.Message}\n\n" +
+                           "详细信息见 config/crash.log，可尝试在设置中切换界面风格后重启。",
+                    Margin = new Thickness(24), TextWrapping = TextWrapping.Wrap,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+            };
+            _currentPage = null;
+        }
+        catch { /* 兜底本身失败则保持留白，不二次抛错 */ }
     }
 
     /// <summary>

@@ -2,6 +2,38 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
+## v0.16.12
+
+**Metro 交互架构修复（针对"只能看不能用"）+ 侧栏滚轮根治 + 异常风暴自愈升级**
+
+### Metro：交互死局根治（"只能看不能用"）
+
+- **异常风暴自愈扩展**：Metro 模式下任何同签名异常风暴（60s 内 ≥6 次）都自动回退
+  Fluent 并提示重启。此前只有 "Page can have only Window or Frame" 一条消息触发回退，
+  其余风暴被静默兜底 —— 界面可见但交互全被吞，呈现"只能看不能用"的死局；现在任何
+  Metro 风暴都有自愈出路（crash.log 仍完整记录）。
+- **导航失败可见兜底页**：Metro 壳切页异常此前只落日志、内容区无提示留白（用户侧
+  表现"点了没反应"）；现在给出页面名 + 错误摘要 + 处理引导的兜底页。
+- **汉堡按钮 Button → ToggleButton**：侧栏全部标签的
+  `Visibility={Binding IsChecked, ElementName=Hamburger}` 此前从未生效（Button 没有
+  IsChecked，绑定静默失败）——窄轨不隐藏标签、悬停提示错位。改用 ToggleButton +
+  内联 Win10 无框模板，IsChecked 真驱动标签可见性与折叠状态（224 ↔ 48）。
+
+### 侧栏滚轮：直连根治
+
+- **PaneBorder 直连滚轮**：鼠标在侧栏任意位置时直接手动滚动 PaneScroll（`PreviewMouseWheel`
+  + `ScrollToVerticalOffset`），不再依赖"内层 ListBox 空滚轮器让位 → 外层兜底"的多级
+  事件链；App 全局兜底处理器遇到已处理事件自动让位，不重复滚动。
+- **全局滚轮 any-delta**：移除 ±120 整格过滤 —— 高分辨率滚轮 / 精密触控板每格 delta
+  常为非 120 倍数，旧过滤让这类设备整页滚动全部失效（"侧栏滚轮还是有问题"的第二根因）。
+
+### 质量
+
+- 回归测试 846 → **851 全绿**（+5：侧栏滚轮直连 / any-delta / ToggleButton 汉堡 /
+  ShowNavError 兜底页 / Metro 风暴自愈回退）。
+- Metro 壳契约断言保持（MetroWindow / PaneScroll / NavList Disabled / Frame PageHost /
+  页面级换骨合并 / 选中态均未破坏）。
+
 ## v0.16.11
 
 **页面切换过渡动画 + Metro 强调色跟随系统 + 桌面快捷方式 + 版本设置全面完善（生效预览 / Java 快选 / 隐藏版本）**

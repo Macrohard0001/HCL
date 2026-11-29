@@ -2916,6 +2916,24 @@ try
         && metroLight.Contains("SubtleFillColorSecondary\" Color=\"#FFDADADA\"")
         && metroDark.Contains("CardBackgroundFillColorDefault\" Color=\"#FF2B2B2B\"")
         && metroMain.Contains("PaneBorder\" Grid.Column=\"0\" Width=\"224\""));
+    // ===== v0.16.12：Metro 交互死局根治 + 侧栏滚轮直连 =====
+    Check("v0.16.12：侧栏滚轮直连 —— PaneBorder.PreviewMouseWheel 手动滚 PaneScroll + 全局兜底让位",
+        metroMainCs.Contains("PaneBorder.PreviewMouseWheel")
+        && metroMainCs.Contains("PaneScroll.ScrollToVerticalOffset")
+        && appText.Contains("if (e.Handled) return;"));
+    Check("v0.16.12：全局滚轮 any-delta —— 移除 ±120 整格过滤（高分辨率滚轮 / 精密触控板）",
+        appText.Contains("if (e.Delta == 0) return;")
+        && !appText.Contains("% 120"));
+    Check("v0.16.12：汉堡按钮 ToggleButton —— IsChecked 真驱动标签可见性（Button 无 IsChecked 绑定失效根治）",
+        metroMain.Contains("<ToggleButton x:Name=\"Hamburger\"")
+        && metroMain.Split("Binding IsChecked, ElementName=Hamburger").Length - 1 >= 10
+        && metroMainCs.Contains("(sender as ToggleButton)?.IsChecked != false"));
+    Check("v0.16.12：导航失败可见兜底页（ShowNavError，不再无提示留白）",
+        metroMainCs.Contains("ShowNavError") && metroMainCs.Contains("页面加载失败"));
+    Check("v0.16.12：异常风暴自愈扩展 —— Metro 模式下风暴即回退 Fluent",
+        appText.Contains("AppSettings.Instance.ThemeStyle = \"fluent\";")
+        && appText.Contains("Page can have only Window or Frame")
+        && appText.Contains("ThemeStyle, \"metro\""));
     Check("v0.16.4：Horizon 启动 —— 候选 exe 定位 + 下载目录兜底 + 工具启动按钮（v0.16.7 迁移 HorizonTool）",
         horizonLaunch.Contains("FindExe") && horizonLaunch.Contains("horizon-launcher.exe")
         && horizonLaunch.Contains("LaunchDetectedAsync")
