@@ -565,6 +565,10 @@
     <sys:String x:Key="S.Set.LauncherMemGroup">启动器维护</sys:String>
     <sys:String x:Key="S.Set.LauncherMemGroupHint">启动器内存占用优化、手动清理与日志滚动体验。</sys:String>
     <sys:String x:Key="S.Set.SmoothScroll">日志平滑滚动动画</sys:String>
+    <sys:String x:Key="S.Set.PageTransitions">页面切换过渡动画</sys:String>
+    <sys:String x:Key="S.Set.PageTransitionsHint">开启后侧栏切换页面时内容以淡入 + 轻微上移进入（关闭则直接切换）。</sys:String>
+    <sys:String x:Key="S.Set.MetroAccent">Metro 强调色跟随系统</sys:String>
+    <sys:String x:Key="S.Set.MetroAccentHint">Metro（Win10 怀旧）风格下不再固定经典蓝，改用 Windows「个性化颜色」，系统换色即时跟随。仅 Metro 风格生效。</sys:String>
     <sys:String x:Key="S.Set.SmoothScrollHint">开启后任务详情 / 日志区域的滚轮滚动带平滑动画（滚动中随时拖动滚动条可立即接管）。</sys:String>
     <sys:String x:Key="S.Set.WheelMode">滚轮滚动</sys:String>
     <sys:String x:Key="S.Set.WheelModeHint">每格滚轮的滚动距离。跟随系统 = 使用 Windows 鼠标设置里的「滚轮滚动行数」；手动设置 = 每格固定像素（默认 90px）。改动即时生效。</sys:String>
@@ -575,6 +579,31 @@
     <sys:String x:Key="S.Set.LaunchGroupHint">JVM 参数、游戏窗口大小与启动行为。</sys:String>
     <sys:String x:Key="S.Set.NetworkGroup">网络</sys:String>
     <sys:String x:Key="S.Set.NetworkGroupHint">下载源、下载线程数与各类服务 Key。</sys:String>
+    <sys:String x:Key="S.Vs.Shortcut">创建桌面快捷方式</sys:String>
+    <sys:String x:Key="S.Vs.ShortcutOk">已在桌面创建：</sys:String>
+    <sys:String x:Key="S.Vs.HiddenOff">隐藏此版本</sys:String>
+    <sys:String x:Key="S.Vs.HiddenOn">取消隐藏版本</sys:String>
+    <sys:String x:Key="S.Vs.HiddenTip">隐藏后不出现在版本列表 / 首页下拉 / 最近启动（本窗口仍可打开）</sys:String>
+    <sys:String x:Key="S.Vs.HiddenHint">隐藏版本：不在列表显示但文件保留，适合收纳底层版本 / 临时版本。</sys:String>
+    <sys:String x:Key="S.Vs.JavaQuick">快速选择：选用已下载的托管 Java…</sys:String>
+    <sys:String x:Key="S.Vs.Preview">生效预览</sys:String>
+    <sys:String x:Key="S.Vs.PreviewHint">启动该版本时将真正使用的配置（版本覆盖 &gt; 全局设置），随上方修改实时刷新。</sys:String>
+    <sys:String x:Key="S.Vs.IsoLabel">版本隔离</sys:String>
+    <sys:String x:Key="S.Vs.JavaLabel">Java</sys:String>
+    <sys:String x:Key="S.Vs.MemLabel">内存</sys:String>
+    <sys:String x:Key="S.Vs.WinLabel">窗口</sys:String>
+    <sys:String x:Key="S.Vs.JvmLabel">JVM 参数</sys:String>
+    <sys:String x:Key="S.Vs.ServerLabel">进服</sys:String>
+    <sys:String x:Key="S.Vs.IsoOnShort">独立（存档 / Mod 在版本目录内）</sys:String>
+    <sys:String x:Key="S.Vs.IsoOffShort">共用（与其他版本共用存档 / Mod）</sys:String>
+    <sys:String x:Key="S.Vs.OverrideMark">（本版本覆盖）</sys:String>
+    <sys:String x:Key="S.Vs.JavaNone">自动选择（未找到可用 Java，启动将失败）</sys:String>
+    <sys:String x:Key="S.Vs.MemAutoValue">自动检测 {0} MB</sys:String>
+    <sys:String x:Key="S.Vs.WinMatchShort">与启动器窗口一致</sys:String>
+    <sys:String x:Key="S.Vs.WinInvalid">自定义（宽高未填写有效值）</sys:String>
+    <sys:String x:Key="S.Vs.WinGlobal">跟随全局设置</sys:String>
+    <sys:String x:Key="S.Vs.JvmNone">（无自定义参数，按全局优化开关注入）</sys:String>
+    <sys:String x:Key="S.Vs.ServerNone">不预填</sys:String>
     <sys:String x:Key="S.Vs.ModsHint2">双击条目直接切换启用状态；Ctrl / Shift 可多选。</sys:String>
 
     <!-- v0.1.12 一键配置 Mods -->

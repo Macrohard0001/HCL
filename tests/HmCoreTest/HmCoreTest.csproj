@@ -68,6 +68,10 @@
     <!-- v0.16.10：回收站管理 + 启动前存档备份（纯文件系统逻辑 / 滚动清理纯函数） -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/TrashService.cs" Link="Services/TrashService.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/SaveBackupService.cs" Link="Services/SaveBackupService.cs" />
+    <!-- v0.16.11：Metro 强调色数学 / 快捷方式参数构造 / 生效预览合成（纯逻辑） -->
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/MetroAccent.cs" Link="Services/MetroAccent.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/LaunchShortcutService.cs" Link="Services/LaunchShortcutService.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/EffectivePreview.cs" Link="Services/EffectivePreview.cs" />
   </ItemGroup>
 
   <ItemGroup>

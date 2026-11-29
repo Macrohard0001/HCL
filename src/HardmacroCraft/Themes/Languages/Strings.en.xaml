@@ -565,6 +565,10 @@
     <sys:String x:Key="S.Set.LauncherMemGroup">Launcher maintenance</sys:String>
     <sys:String x:Key="S.Set.LauncherMemGroupHint">Launcher memory optimization, manual cleanup and log scrolling experience.</sys:String>
     <sys:String x:Key="S.Set.SmoothScroll">Smooth log scrolling</sys:String>
+    <sys:String x:Key="S.Set.PageTransitions">Page transition animation</sys:String>
+    <sys:String x:Key="S.Set.PageTransitionsHint">When enabled, page content fades in with a slight upward slide when switching pages; disable for instant switching.</sys:String>
+    <sys:String x:Key="S.Set.MetroAccent">Metro accent follows system</sys:String>
+    <sys:String x:Key="S.Set.MetroAccentHint">In Metro (Windows 10 classic) style, use the Windows personalization color instead of the fixed classic blue; changes apply live. Metro style only.</sys:String>
     <sys:String x:Key="S.Set.SmoothScrollHint">Adds a smooth animation to wheel scrolling in task details / log areas (drag the scrollbar to take over instantly).</sys:String>
     <sys:String x:Key="S.Set.WheelMode">Mouse wheel scrolling</sys:String>
     <sys:String x:Key="S.Set.WheelModeHint">Distance scrolled per wheel notch. Follow system = use the Windows mouse setting "Lines to scroll per wheel notch"; Manual = a fixed pixel step per notch (default 90px). Applies immediately.</sys:String>
@@ -575,6 +579,31 @@
     <sys:String x:Key="S.Set.LaunchGroupHint">JVM arguments, game window size and launch behavior.</sys:String>
     <sys:String x:Key="S.Set.NetworkGroup">Network</sys:String>
     <sys:String x:Key="S.Set.NetworkGroupHint">Download source, download threads and service keys.</sys:String>
+    <sys:String x:Key="S.Vs.Shortcut">Create desktop shortcut</sys:String>
+    <sys:String x:Key="S.Vs.ShortcutOk">Created on desktop:</sys:String>
+    <sys:String x:Key="S.Vs.HiddenOff">Hide this version</sys:String>
+    <sys:String x:Key="S.Vs.HiddenOn">Unhide version</sys:String>
+    <sys:String x:Key="S.Vs.HiddenTip">Hidden from version list / home dropdown / recent launches (still openable here)</sys:String>
+    <sys:String x:Key="S.Vs.HiddenHint">Hidden versions stay on disk but leave the list; good for tucking away base / temporary versions.</sys:String>
+    <sys:String x:Key="S.Vs.JavaQuick">Quick pick: use a downloaded managed Java…</sys:String>
+    <sys:String x:Key="S.Vs.Preview">Effective settings</sys:String>
+    <sys:String x:Key="S.Vs.PreviewHint">Values actually used when launching this version (version override &gt; global settings); refreshes live as you edit.</sys:String>
+    <sys:String x:Key="S.Vs.IsoLabel">Isolation</sys:String>
+    <sys:String x:Key="S.Vs.JavaLabel">Java</sys:String>
+    <sys:String x:Key="S.Vs.MemLabel">Memory</sys:String>
+    <sys:String x:Key="S.Vs.WinLabel">Window</sys:String>
+    <sys:String x:Key="S.Vs.JvmLabel">JVM args</sys:String>
+    <sys:String x:Key="S.Vs.ServerLabel">Server</sys:String>
+    <sys:String x:Key="S.Vs.IsoOnShort">Isolated (saves / mods inside the version folder)</sys:String>
+    <sys:String x:Key="S.Vs.IsoOffShort">Shared (saves / mods shared with other versions)</sys:String>
+    <sys:String x:Key="S.Vs.OverrideMark"> (version override)</sys:String>
+    <sys:String x:Key="S.Vs.JavaNone">Auto (no usable Java found; launch will fail)</sys:String>
+    <sys:String x:Key="S.Vs.MemAutoValue">Auto-detect {0} MB</sys:String>
+    <sys:String x:Key="S.Vs.WinMatchShort">Same as launcher window</sys:String>
+    <sys:String x:Key="S.Vs.WinInvalid">Custom (no valid width/height)</sys:String>
+    <sys:String x:Key="S.Vs.WinGlobal">Follow global setting</sys:String>
+    <sys:String x:Key="S.Vs.JvmNone">(no custom args; global optimization toggle applies)</sys:String>
+    <sys:String x:Key="S.Vs.ServerNone">No prefill</sys:String>
     <sys:String x:Key="S.Vs.ModsHint2">Double-click an entry to toggle it; Ctrl / Shift for multi-select.</sys:String>
 
     <!-- v0.1.12 One-Click Mod Setup -->

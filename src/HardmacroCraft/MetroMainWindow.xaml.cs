@@ -64,6 +64,30 @@ public partial class MetroMainWindow : MetroWindow
             { Services.BootLogger.Error("首页导航失败: " + Services.BootLogger.Format(navEx)); }
         };
 
+        // v0.16.11：`--launch <版本>` 自启动消费（桌面快捷方式链路，与 Fluent 壳同款）
+        Loaded += async (_, _) =>
+        {
+            var pending = App.PendingLaunchVersion;
+            App.PendingLaunchVersion = null;
+            if (string.IsNullOrWhiteSpace(pending)) return;
+            try { await Task.Delay(800); } catch { }
+            try
+            {
+                var installed = App.LauncherService.GetInstalledVersions();
+                if (!installed.Contains(pending, StringComparer.OrdinalIgnoreCase))
+                {
+                    System.Windows.MessageBox.Show(
+                        $"未找到版本 [{pending}]，无法自动启动。\n（桌面快捷方式可能来自已删除的版本）",
+                        "Hardmacro Craft Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (_currentPage is Views.HomePage hp)
+                    await hp.LaunchAsync(pending);
+            }
+            catch (Exception launchEx)
+            { Services.BootLogger.Error("--launch 自启动失败: " + Services.BootLogger.Format(launchEx)); }
+        };
+
         // v0.16.7：运行中深浅色切换（设置页 / 跟随系统）同步窗控钮样式
         App.MetroVariantChanged += _ => SyncWindowButtonsTheme();
 
@@ -128,6 +152,27 @@ public partial class MetroMainWindow : MetroWindow
         }
         _currentPage = page;
         PageHost.Content = page;
+        // v0.16.11：页面切换过渡动画（DubiIsland 式丝滑感，与 Fluent 壳同款）
+        if (AppSettings.Instance.PageTransitions) AnimatePageIn(page);
+    }
+
+    /// <summary>页面进入动画：淡入 + 轻微上移（EaseOut 曲线；失败不影响导航本身）。</summary>
+    private static void AnimatePageIn(Page page)
+    {
+        try
+        {
+            var ease = new System.Windows.Media.Animation.CubicEase
+            { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+            page.BeginAnimation(UIElement.OpacityProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180))
+                { EasingFunction = ease });
+            var tt = new System.Windows.Media.TranslateTransform();
+            page.RenderTransform = tt;
+            tt.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(16, 0, TimeSpan.FromMilliseconds(220))
+                { EasingFunction = ease });
+        }
+        catch { }
     }
 
     /// <summary>汉堡按钮：折叠 224px 完整窗格 ↔ 48px 窄轨（窄轨隐藏标签）。</summary>

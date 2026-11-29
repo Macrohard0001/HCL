@@ -29,7 +29,7 @@ public class LauncherService : IDisposable
     private static readonly SemaphoreSlim InstallGate = new(1, 1);
 
     /// <summary>v0.1.1：应用当前版本号（上报 / 校验缓存戳共用，改版本只改这一处）。</summary>
-    public const string LauncherVersion = "0.16.10";
+    public const string LauncherVersion = "0.16.11";
 
     private static async Task<T> RunInInstallGateAsync<T>(Func<Task<T>> work)
         => await RunInInstallGateAsync(CancellationToken.None, work);
@@ -1326,6 +1326,7 @@ public class LauncherService : IDisposable
         void AddFromDir(string id, string versionDir, string folderName, string folderPath)
         {
             if (hiddenBases.Contains(id)) return;
+            if (VersionSettingsStore.IsHidden(id)) return; // v0.16.11：隐藏版本（PCL 同款）不进列表
             long sizeMb;
             DateTime lastWrite;
             try

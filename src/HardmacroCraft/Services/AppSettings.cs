@@ -179,6 +179,17 @@ public class AppSettings
     /// <summary>v0.1.11：任务详情日志滚动动画（平滑滚动，可关）。</summary>
     public bool SmoothScrollLogs { get; set; } = true;
     /// <summary>
+    /// v0.16.11 页面切换过渡动画（DubiIsland 式丝滑感）：
+    /// 开启后主导航切页时内容做淡入 + 轻微上移的进入动画。
+    /// </summary>
+    public bool PageTransitions { get; set; } = true;
+    /// <summary>
+    /// v0.16.11 Metro 强调色跟随系统（DubiIsland 同款）：开启后 Metro 模式
+    /// 不再钉死经典 Win10 蓝 #0078D7，改用 Windows「个性化颜色」（DWM 玻璃色，
+    /// 取不到时回落经典蓝）。仅 Metro 风格生效。
+    /// </summary>
+    public bool MetroFollowAccent { get; set; }
+    /// <summary>
     /// v0.16.6 滚轮滚动模式（对齐 PCL「滑轮设置」）：
     /// "system" = 跟随 Windows「滚轮滚动行数」系统设置（控制面板 → 鼠标），
     /// "manual" = 手动指定每格像素（WheelScrollPx，默认 90 —— v0.15.2 的 66px

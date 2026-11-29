@@ -17,6 +17,13 @@ public partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
+        // v0.16.11：Metro 强调色跟随系统 —— 勾选立即生效（自动保存随后写盘同值）；
+        // Fluent 风格下 ApplyMetroAccentOverride 仅做清理，无副作用
+        ChkMetroAccent.Click += (_, _) =>
+        {
+            AppSettings.Instance.MetroFollowAccent = ChkMetroAccent.IsChecked == true;
+            App.ApplyMetroAccentOverride();
+        };
         Loaded += (_, _) =>
         {
             if (_loaded) return;
@@ -49,6 +56,9 @@ public partial class SettingsPage : Page
             // v0.1.11：相对路径增强 / 日志平滑滚动
             ChkRelativePaths.IsChecked = AppSettings.Instance.UseRelativePaths;
             ChkSmoothScroll.IsChecked = AppSettings.Instance.SmoothScrollLogs;
+            // v0.16.11：页面切换过渡动画 / Metro 强调色跟随系统
+            ChkPageTransitions.IsChecked = AppSettings.Instance.PageTransitions;
+            ChkMetroAccent.IsChecked = AppSettings.Instance.MetroFollowAccent;
             // v0.1.12：一键配置 Mods 移除前备份
             ChkModSetupBackup.IsChecked = AppSettings.Instance.ModSetupBackup;
             // v0.16.0：网络代理 + 启动前/退出后命令
@@ -275,6 +285,9 @@ public partial class SettingsPage : Page
         // v0.1.11：相对路径增强 / 日志平滑滚动 / 界面刷新频率
         s.UseRelativePaths = ChkRelativePaths.IsChecked == true;
         s.SmoothScrollLogs = ChkSmoothScroll.IsChecked == true;
+        // v0.16.11：页面切换过渡动画 / Metro 强调色跟随系统
+        s.PageTransitions = ChkPageTransitions.IsChecked == true;
+        s.MetroFollowAccent = ChkMetroAccent.IsChecked == true;
         // v0.1.12：一键配置 Mods 移除前备份
         s.ModSetupBackup = ChkModSetupBackup.IsChecked == true;
         // v0.16.0：网络代理（下载管线作用，重启生效）+ 启动前/退出后命令

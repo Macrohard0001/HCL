@@ -19,6 +19,9 @@ public partial class App : Application
     public static ModpackService Modpacks { get; private set; } = null!;
     public static string Language { get; private set; } = "zh-CN";
 
+    /// <summary>v0.16.11：`--launch &lt;版本&gt;` 启动参数携带的待启动版本（主窗口 Loaded 后消费并清空）。</summary>
+    public static string? PendingLaunchVersion { get; set; }
+
     // ===== v0.15.11：UI 异常风暴断路器 =====
     // 布局循环里的异常会被 WPF 无限重抛（crash.log 2026-11-24：同一异常 30 秒内
     // 1210 次，每次都弹窗 → 「一百万个报错弹窗」）。同一签名异常在滑动窗口内
@@ -184,6 +187,26 @@ public partial class App : Application
         var dictDump = string.Join(" | ",
             Current.Resources.MergedDictionaries.Select(d => d.Source?.OriginalString ?? "<内联>"));
         Services.BootLogger.Info($"主题应用完成（ThemeStyle={AppSettings.Instance.ThemeStyle}），字典组合: {dictDump}");
+
+        // v0.16.11：Metro 强调色跟随系统 —— Windows 个性化颜色（DWM 玻璃色）变化时实时重挂覆盖层
+        SystemParameters.StaticPropertyChanged += (_, e2) =>
+        {
+            if (e2.PropertyName == nameof(SystemParameters.WindowGlassColor))
+                Current?.Dispatcher.BeginInvoke(ApplyMetroAccentOverride);
+        };
+
+        // v0.16.11：桌面快捷方式自启动链路 —— `--launch <版本>` 启动器后自动拉起该版本游戏
+        //（主窗口 Loaded 后由 MainWindow 消费；非法版本名会在主窗口弹提示）
+        var cliArgs = e.Args?.ToList() ?? new List<string>();
+        for (var i = 0; i < cliArgs.Count - 1; i++)
+        {
+            if (string.Equals(cliArgs[i], "--launch", StringComparison.OrdinalIgnoreCase))
+            {
+                PendingLaunchVersion = cliArgs[i + 1].Trim();
+                break;
+            }
+        }
+
         Services.BootLogger.Info("创建主窗口 ...");
 
         // v0.15.2：主窗口创建防护 —— XAML 解析失败（如个别系统 urlmon MIME 组件异常
@@ -510,6 +533,7 @@ public partial class App : Application
                     AddChecked(WpfUiThemeDictPrefix + variant + ".xaml", loadedDicts);
                     AddChecked(WpfUiMasterDict, loadedDicts);
                     Services.BootLogger.Info("Fluent 组合完成: " + string.Join(" | ", loadedDicts));
+                    ApplyMetroAccentOverride(); // v0.16.11：清理可能残留的 Metro 强调色覆盖层
                     return;
                 }
 
@@ -554,6 +578,7 @@ public partial class App : Application
                     return;
                 }
                 Services.BootLogger.Info("Metro 组合完成: " + string.Join(" | ", loadedDicts));
+                ApplyMetroAccentOverride(); // v0.16.11：Metro + 跟随系统时在末位挂强调色覆盖层
             }
             catch (Exception ex)
             {
@@ -597,6 +622,72 @@ public partial class App : Application
 
     /// <summary>v0.16.7：Metro 深浅色变体变化广播（参数 = 是否深色）。</summary>
     public static event Action<bool>? MetroVariantChanged;
+
+    // ===== v0.16.11：Metro 强调色跟随系统（DubiIsland 手法） =====
+
+    /// <summary>当前挂载的强调色覆盖字典（引用比对移除，避免误删用户内联字典）。</summary>
+    private static ResourceDictionary? _metroAccentDict;
+
+    /// <summary>
+    /// 挂载 / 移除 Metro 强调色覆盖层：Metro +「跟随系统」开时在合并字典末尾追加
+    /// 动态构建的强调色键（SystemAccentColor* / MahApps 全五键），后位优先覆盖
+    /// Metro.xaml 的钉死经典蓝；关闭时移除恢复出厂蓝。Fluent 模式无 Metro 字典，一律移除。
+    /// </summary>
+    public static void ApplyMetroAccentOverride()
+    {
+        var md = Current.Resources.MergedDictionaries;
+        try
+        {
+            if (_metroAccentDict != null)
+            {
+                md.Remove(_metroAccentDict);
+                _metroAccentDict = null;
+            }
+            if (AppSettings.Instance.ThemeStyle != "metro" || !AppSettings.Instance.MetroFollowAccent)
+                return;
+
+            var glass = SystemParameters.WindowGlassColor;
+            var rgb = new MetroAccent.Rgb(glass.A, glass.R, glass.G, glass.B);
+            var accent = MetroAccent.Effective(rgb, follow: true);
+            var set = MetroAccent.BuildSet(accent);
+            var d = new ResourceDictionary();
+            d["SystemAccentColor"] = ToColor(accent);
+            d["SystemAccentColorPrimary"] = ToColor(set.Primary);
+            d["SystemAccentColorSecondary"] = ToColor(set.Secondary);
+            d["SystemAccentColorTertiary"] = ToColor(set.Tertiary);
+            d["SystemAccentColorBrush"] = ToBrush(accent);
+            d["SystemAccentColorPrimaryBrush"] = ToBrush(set.Primary);
+            d["SystemAccentColorSecondaryBrush"] = ToBrush(set.Secondary);
+            d["SystemAccentColorTertiaryBrush"] = ToBrush(set.Tertiary);
+            d["MahApps.Colors.AccentBase"] = ToColor(set.AccentBase);
+            d["MahApps.Colors.Accent"] = ToColor(set.Accent);
+            d["MahApps.Colors.Highlight"] = ToColor(set.Highlight);
+            d["MahApps.Colors.Accent2"] = ToColor(set.Accent2);
+            d["MahApps.Colors.Accent3"] = ToColor(set.Accent3);
+            d["MahApps.Colors.Accent4"] = ToColor(set.Accent4);
+            d["MahApps.Brushes.AccentBase"] = ToBrush(set.AccentBase);
+            d["MahApps.Brushes.Accent"] = ToBrush(set.Accent);
+            d["MahApps.Brushes.Highlight"] = ToBrush(set.Highlight);
+            d["MahApps.Brushes.Accent2"] = ToBrush(set.Accent2);
+            d["MahApps.Brushes.Accent3"] = ToBrush(set.Accent3);
+            d["MahApps.Brushes.Accent4"] = ToBrush(set.Accent4);
+            md.Add(d);
+            _metroAccentDict = d;
+            Services.BootLogger.Info($"Metro 强调色跟随系统: #{accent.R:X2}{accent.G:X2}{accent.B:X2}");
+        }
+        catch (Exception ex)
+        {
+            Services.BootLogger.Error("Metro 强调色覆盖层挂载失败: " + ex.Message);
+        }
+
+        static Color ToColor(MetroAccent.Rgb c) => Color.FromArgb(c.A, c.R, c.G, c.B);
+        static SolidColorBrush ToBrush(MetroAccent.Rgb c)
+        {
+            var b = new SolidColorBrush(Color.FromArgb(c.A, c.R, c.G, c.B));
+            b.Freeze();
+            return b;
+        }
+    }
 
     /// <summary>v0.16.7：当前解析出的深浅色变体（Metro 壳 / 工具窗口配色用）。</summary>
     public static bool CurrentDarkVariant =>

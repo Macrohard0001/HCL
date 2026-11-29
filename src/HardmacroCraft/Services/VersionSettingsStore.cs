@@ -43,13 +43,20 @@ public sealed class VersionSettings
     /// <summary>自定义窗口高（WindowMode == "custom" 时生效，0 = 游戏默认）。</summary>
     public int WindowHeight { get; set; }
 
+    /// <summary>
+    /// v0.16.11 隐藏版本（PCL 同款）：true = 该版本不显示在版本列表 / 首页下拉 / 最近启动。
+    /// 仅有 Hidden 的设置也落盘（IsDefault 会检查本字段）。
+    /// </summary>
+    public bool Hidden { get; set; }
+
     /// <summary>是否全部为默认值（用于判断是否还需要落盘）。</summary>
     [JsonIgnore]
     public bool IsDefault =>
         IsolationOverride == null && string.IsNullOrWhiteSpace(JavaPath)
         && MemoryAuto == null && string.IsNullOrWhiteSpace(CustomJvmArgs)
         && string.IsNullOrWhiteSpace(QuickServer)
-        && string.IsNullOrWhiteSpace(WindowMode);
+        && string.IsNullOrWhiteSpace(WindowMode)
+        && !Hidden;
 }
 
 /// <summary>版本独立设置的读写与生效值计算（纯逻辑，无 WPF 依赖，进测试）。</summary>
@@ -96,6 +103,12 @@ public static class VersionSettingsStore
         }
         catch { /* 非致命 */ }
     }
+
+    /// <summary>
+    /// v0.16.11：版本是否被隐藏（PCL 同款，读设置文件；损坏 / 不存在 = 不隐藏）。
+    /// 供版本列表 / 首页下拉 / 最近启动过滤。
+    /// </summary>
+    public static bool IsHidden(string? version) => Get(version)?.Hidden == true;
 
     /// <summary>版本隔离的最终生效值：版本覆盖 &gt; 全局设置。</summary>
     public static bool EffectiveIsolation(string? version, bool globalDefault) =>

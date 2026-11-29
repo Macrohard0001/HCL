@@ -4051,6 +4051,135 @@ try
 }
 catch (Exception ex) { Check("第 41 节 v0.16.10（回收站 / 存档自动备份）", false, ex.Message); }
 
+// ==================== 42. Metro 强调色 / 快捷方式 / 生效预览 / 隐藏版本（v0.16.11） ====================
+try
+{
+    // --- MetroAccent：跟随系统强调色的回落与梯度 ---
+    var classic = MetroAccent.ClassicBlue;
+    Check("Effective：不跟随 → 经典 Win10 蓝", MetroAccent.Effective(new(0x11, 0x22, 0x33), follow: false) == classic);
+    Check("Effective：跟随 → 取 DWM 玻璃色", MetroAccent.Effective(new(0x11, 0x22, 0x33), follow: true) == new MetroAccent.Rgb(0x11, 0x22, 0x33));
+    Check("Effective：玻璃色全黑 / default → 回落经典蓝（防整窗变黑）",
+        MetroAccent.Effective(new(0, 0, 0), follow: true) == classic
+        && MetroAccent.Effective(default, follow: true) == classic);
+    var set = MetroAccent.BuildSet(new(0x00, 0x78, 0xD7));
+    bool Close42(MetroAccent.Rgb a, MetroAccent.Rgb b, int tol) =>
+        Math.Abs(a.R - b.R) <= tol && Math.Abs(a.G - b.G) <= tol && Math.Abs(a.B - b.B) <= tol;
+    Check("BuildSet：HSL 亮度阶梯贴近 Metro.xaml 钉死梯度（Primary 精确 / Secondary ±3 / Tertiary ±4）",
+        Close42(set.Primary, new MetroAccent.Rgb(0x00, 0x63, 0xB1), 1)
+        && Close42(set.Secondary, new MetroAccent.Rgb(0x00, 0x42, 0x78), 3)
+        && Close42(set.Tertiary, new MetroAccent.Rgb(0x00, 0x28, 0x4E), 4)
+        && Close42(set.Highlight, new MetroAccent.Rgb(0x00, 0x58, 0x9F), 2));
+    Check("BuildSet：MahApps Accent 带 CC 透明度 + 变体阶梯单调（Highlight=Accent2 等）",
+        set.Accent.A == 0xCC && set.Accent == new MetroAccent.Rgb(0xCC, 0x00, 0x78, 0xD7)
+        && set.Accent2 == set.Highlight && set.Accent3 == set.Secondary && set.Accent4 == set.Tertiary);
+    Check("Darken：amount=1 全黑 / 超界钳制 / 0 不变",
+        MetroAccent.Darken(new(0x80, 0x40, 0x20), 1) == new MetroAccent.Rgb(0, 0, 0)
+        && MetroAccent.Darken(new(0x80, 0x40, 0x20), 2) == new MetroAccent.Rgb(0, 0, 0)
+        && MetroAccent.Darken(new(0x80, 0x40, 0x20), 0) == new MetroAccent.Rgb(0x80, 0x40, 0x20));
+
+    // --- LaunchShortcutService：参数构造（HMCL 桌面快捷方式） ---
+    Check("BuildArguments：普通版本名直接拼接", LaunchShortcutService.BuildArguments("1.20.4-forge") == "--launch 1.20.4-forge");
+    Check("BuildArguments：含空格加引号", LaunchShortcutService.BuildArguments("My Modpack") == "--launch \"My Modpack\"");
+    Check("BuildArguments：空 / 引号 / 路径分隔符拒绝（非法字符集平台差异：断言只用跨平台通用的 /）",
+        LaunchShortcutService.BuildArguments(null) == null
+        && LaunchShortcutService.BuildArguments("  ") == null
+        && LaunchShortcutService.BuildArguments("a\"b") == null
+        && LaunchShortcutService.BuildArguments("a/b") == null);
+    Check("ShortcutFileName：路径分隔符替换为空格 + .lnk 后缀",
+        LaunchShortcutService.ShortcutFileName("a/b") == "a b.lnk"
+        && LaunchShortcutService.ShortcutFileName("1.20.4") == "1.20.4.lnk");
+
+    // --- EffectivePreview：覆盖 > 全局的合成规则 ---
+    var pv = EffectivePreview.Compose(new EffectivePreview.Input
+    {
+        IsoOverride = true, GlobalIso = false,
+        VersionJava = "C:\\java\\javaw.exe", GlobalJava = "",
+        MemAuto = false, MemMb = 8192, GlobalMemAuto = true, GlobalMemMb = 4096, RecommendedMemMb = 6144,
+        WinMode = "custom", WinW = 854, WinH = 480,
+        CustomJvm = "-XX:+UseZGC", GlobalJvm = "",
+        QuickServer = "mc.example.com:25565",
+    });
+    Check("Preview：全部走版本覆盖（iso on / java 路径 / 内存 8192 / 窗口 854×480 / jvm / 进服）",
+        pv[0] is { Key: "iso", Value: "on", Overridden: true }
+        && pv[1] is { Key: "java", Value: "C:\\java\\javaw.exe", Overridden: true }
+        && pv[2] is { Key: "memory", Value: "8192", Overridden: true, Auto: false }
+        && pv[3] is { Key: "window", Value: "854×480", Overridden: true }
+        && pv[4] is { Key: "jvm", Value: "-XX:+UseZGC", Overridden: true }
+        && pv[5] is { Key: "server", Value: "mc.example.com:25565", Overridden: true });
+    var pv2 = EffectivePreview.Compose(new EffectivePreview.Input
+    {
+        IsoOverride = null, GlobalIso = true,
+        VersionJava = "", GlobalJava = "D:\\global\\javaw.exe",
+        MemAuto = null, GlobalMemAuto = true, GlobalMemMb = 4096, RecommendedMemMb = 6144,
+        WinMode = "", CustomJvm = "", GlobalJvm = "-Xms1G",
+        QuickServer = "",
+    });
+    Check("Preview 全局：iso", pv2[0] is { Value: "on", Overridden: false });
+    Check("Preview 全局：java", pv2[1] is { Value: "D:\\global\\javaw.exe", Overridden: false });
+    Check("Preview 全局：memory", pv2[2] is { Value: "6144", Auto: true, Overridden: false });
+    Check("Preview 全局：window", pv2[3] is { Value: "global", Overridden: false });
+    Check("Preview 全局：jvm", pv2[4].Value == "-Xms1G" && !pv2[4].Overridden);
+    Check("Preview 全局：server", pv2[5].Value.Length == 0);
+    var pv3 = EffectivePreview.Compose(new EffectivePreview.Input
+    {
+        IsoOverride = false, GlobalIso = true,
+        VersionJava = "", GlobalJava = "",
+        AutoJavaName = "Java 21（托管）",
+        MemAuto = null, GlobalMemAuto = false, GlobalMemMb = 2048, RecommendedMemMb = 6144,
+        WinMode = "custom", CustomJvm = new string('-', 80), GlobalJvm = "",
+        QuickServer = "",
+    });
+    Check("Preview：共用覆盖 / 自动 Java 名 / 全局手动内存 / 自定义窗口缺宽高 → invalid / 长 JVM 截断",
+        pv3[0].Value == "off" && pv3[0].Overridden
+        && pv3[1].Value == "Java 21（托管）"
+        && pv3[2].Value == "2048" && pv3[2].Auto == false
+        && pv3[3].Value == "custom-invalid"
+        && pv3[4].Value.Length == 61 && pv3[4].Value.EndsWith("…"));
+
+    // --- VersionSettings.Hidden：隐藏版本落盘 + IsDefault ---
+    var v42 = "hcl-hidden-test-" + Guid.NewGuid().ToString("N")[..8];
+    Check("Hidden：仅 Hidden=true 也落盘（IsDefault 为 false）",
+        !new VersionSettings { Hidden = true }.IsDefault);
+    VersionSettingsStore.Save(v42, new VersionSettings { Hidden = true });
+    Check("Hidden：读回 true + IsHidden 命中", VersionSettingsStore.Get(v42)!.Hidden && VersionSettingsStore.IsHidden(v42));
+    VersionSettingsStore.Save(v42, new VersionSettings { Hidden = false, MemoryMb = 4096, MemoryAuto = false });
+    Check("Hidden：false 时不命中（其他字段仍存）", !VersionSettingsStore.IsHidden(v42));
+    VersionSettingsStore.Delete(v42);
+    Check("Hidden：删除后 IsHidden 恢复 false", !VersionSettingsStore.IsHidden(v42));
+
+    // --- 源码断言：过渡动画 / 强调色覆盖 / 快捷方式链路 / 设置接线 ---
+    var mainCs42 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MainWindow.xaml.cs")));
+    var metroCs42 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MetroMainWindow.xaml.cs")));
+    Check("两壳：过渡动画接线（PageTransitions 开关 + 动画块）+ --launch 消费",
+        mainCs42.Contains("AppSettings.Instance.PageTransitions") && mainCs42.Contains("App.PendingLaunchVersion")
+        && metroCs42.Contains("AnimatePageIn") && metroCs42.Contains("App.PendingLaunchVersion"));
+    var appCs42 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "App.xaml.cs")));
+    Check("App：强调色覆盖层挂载 / 系统玻璃色监听 / --launch 参数解析",
+        appCs42.Contains("ApplyMetroAccentOverride") && appCs42.Contains("WindowGlassColor")
+        && appCs42.Contains("\"--launch\"", StringComparison.Ordinal));
+    var setXaml42 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "SettingsPage.xaml")));
+    var setCs42 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "SettingsPage.xaml.cs")));
+    Check("SettingsPage：两个新开关接线（回放 + SaveFromUi + 即时重挂）",
+        setXaml42.Contains("ChkPageTransitions") && setXaml42.Contains("ChkMetroAccent")
+        && setCs42.Contains("s.PageTransitions") && setCs42.Contains("s.MetroFollowAccent")
+        && setCs42.Contains("App.ApplyMetroAccentOverride()"));
+    var vsWin42 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "VersionSettingsWindow.cs")));
+    Check("版本设置窗：预览卡 / Java 快选 / 快捷方式 / 隐藏按钮齐备",
+        vsWin42.Contains("EffectivePreview.Compose") && vsWin42.Contains("FindManagedJavas")
+        && vsWin42.Contains("CreateOnDesktop") && vsWin42.Contains("btnHidden"));
+    var launchCs42 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Services", "LauncherService.cs")));
+    Check("版本列表：隐藏版本过滤生效", launchCs42.Contains("VersionSettingsStore.IsHidden(id)"));
+    var zh42 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.zh-CN.xaml")));
+    var en42 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.en.xaml")));
+    var keys42 = new[] { "S.Set.PageTransitions", "S.Set.MetroAccent", "S.Vs.Shortcut", "S.Vs.Preview", "S.Vs.HiddenOff", "S.Vs.MemAutoValue" };
+    Check("v0.16.11：新增词条双语成对（6 个关键键 zh/en 都在）", keys42.All(k => zh42.Contains(k) && en42.Contains(k)));
+    var csproj42 = File.ReadAllText(RepoFile(Path.Combine("tests", "HmCoreTest", "HmCoreTest.csproj")));
+    Check("测试工程链接 MetroAccent / LaunchShortcutService / EffectivePreview",
+        csproj42.Contains("Services/MetroAccent.cs") && csproj42.Contains("Services/LaunchShortcutService.cs")
+        && csproj42.Contains("Services/EffectivePreview.cs"));
+}
+catch (Exception ex) { Check("第 42 节 v0.16.11（Metro 强调色 / 快捷方式 / 生效预览 / 隐藏版本）", false, ex.Message); }
+
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");
 return fail == 0 ? 0 : 1;

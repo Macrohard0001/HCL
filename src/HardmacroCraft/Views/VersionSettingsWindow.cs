@@ -22,14 +22,17 @@ public static class VersionSettingsWindow
     public static void Show(Window? owner, string version)
     {
         var vs = VersionSettingsStore.Get(version) ?? new VersionSettings();
+        var hidden = vs.Hidden; // v0.16.11：隐藏标记（底部保存时一并写入）
 
         var win = new Wpf.Ui.Controls.FluentWindow
         {
             Title = (Find("S.Vs.Title") ?? "版本设置") + " · " + version,
-            Width = 620,
-            Height = 680,
+            // v0.16.11 布局优化：默认 640×660（原 620×680 偏高，屏下缘易出界），
+            // MinWidth 560（窄屏按钮换行不溢出），保持可调 + 滚动
+            Width = 640,
+            Height = 660,
             MinHeight = 480,
-            MinWidth = 520,
+            MinWidth = 560,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ResizeMode = ResizeMode.CanResize,
             WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.Mica,
@@ -172,7 +175,34 @@ public static class VersionSettingsWindow
             VersionSettingsStore.Delete(version);
             win.Close();
         });
+        // v0.16.11：桌面快捷方式（HMCL 同款）—— 双击 .lnk = 启动器 --launch 自启并拉起游戏
+        AddOp("S.Vs.Shortcut", "创建桌面快捷方式", Wpf.Ui.Controls.ControlAppearance.Secondary, () =>
+        {
+            var exe = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exe)) throw new InvalidOperationException("无法定位启动器 exe");
+            var path = Services.LaunchShortcutService.CreateOnDesktop(version, exe);
+            HmMsg.Info(win, Find("S.Vs.Shortcut") ?? "创建桌面快捷方式",
+                (Find("S.Vs.ShortcutOk") ?? "已在桌面创建：") + "\n" + path);
+        });
+        // v0.16.11：隐藏版本（PCL 同款）—— 立即落盘（不随底部保存），列表即刻过滤
+        var btnHidden = new Wpf.Ui.Controls.Button
+        {
+            Content = hidden ? Find("S.Vs.HiddenOn") ?? "取消隐藏版本" : Find("S.Vs.HiddenOff") ?? "隐藏此版本",
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
+            MinHeight = 30, MinWidth = 118, Margin = new Thickness(0, 4, 8, 4),
+            ToolTip = Find("S.Vs.HiddenTip") ?? "隐藏后不出现在版本列表 / 首页下拉 / 最近启动（本窗口仍可打开）",
+        };
+        btnHidden.Click += (_, _) =>
+        {
+            hidden = !hidden;
+            vs.Hidden = hidden;
+            VersionSettingsStore.Save(version, vs);
+            btnHidden.Content = hidden ? Find("S.Vs.HiddenOn") ?? "取消隐藏版本" : Find("S.Vs.HiddenOff") ?? "隐藏此版本";
+        };
+        actRow.Children.Add(btnHidden);
         root.Children.Add(actRow);
+        root.Children.Add(Hint("S.Vs.HiddenHint",
+            "隐藏版本：不在列表显示但文件保留，适合收纳底层版本 / 临时版本。"));
 
         // ---------- 分组：游戏 ----------
         root.Children.Add(GroupTitle("S.Vs.GroupGame", "游戏"));
@@ -228,6 +258,28 @@ public static class VersionSettingsWindow
             };
             if (dlg.ShowDialog() == true) txtJava.Text = dlg.FileName;
         };
+
+        // v0.16.11：Java 快速选择（PCL 式自动列表）—— 已下载的托管运行时一键填入
+        var managedJavas = Services.JavaManager.FindManagedJavas();
+        if (managedJavas.Count > 0)
+        {
+            var javaQuick = new ComboBox
+            {
+                MinHeight = 32, MinWidth = 360, Margin = new Thickness(0, 6, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            javaQuick.Items.Add(Find("S.Vs.JavaQuick") ?? "快速选择：选用已下载的托管 Java…");
+            foreach (var (major, jPath) in managedJavas)
+                javaQuick.Items.Add($"Java {major}（托管）· {jPath}");
+            javaQuick.SelectedIndex = 0;
+            javaQuick.SelectionChanged += (_, _) =>
+            {
+                if (javaQuick.SelectedIndex <= 0) return;
+                txtJava.Text = managedJavas[javaQuick.SelectedIndex - 1].Item2;
+                javaQuick.SelectedIndex = 0; // 复位提示项（路径已填入上方文本框）
+            };
+            root.Children.Add(javaQuick);
+        }
 
         // ---------- 分组：内存 ----------
         root.Children.Add(GroupTitle("S.Vs.GroupMemory", "内存"));
@@ -325,6 +377,100 @@ public static class VersionSettingsWindow
         };
         root.Children.Add(txtServer);
 
+        // ---------- 分组：生效预览（v0.16.11，PCL 式「实际生效」一览，随编辑实时刷新） ----------
+        root.Children.Add(GroupTitle("S.Vs.Preview", "生效预览"));
+        root.Children.Add(Hint("S.Vs.PreviewHint",
+            "启动该版本时将真正使用的配置（版本覆盖 > 全局设置），随上方修改实时刷新。"));
+        var txtPreview = new TextBlock
+        {
+            FontSize = 12, Margin = new Thickness(0, 6, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            FontFamily = new FontFamily("Consolas"),
+        };
+        txtPreview.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        root.Children.Add(txtPreview);
+        void UpdatePreview()
+        {
+            try
+            {
+                var g = AppSettings.Instance;
+                int? ParseSize(Wpf.Ui.Controls.TextBox box) =>
+                    int.TryParse(box.Text.Trim(), out var n) && n > 0 ? n : null;
+                var autoJava = Services.JavaManager.PickJavaFor(version, g.GameRoot,
+                    txtJava.Text.Trim(), autoSelect: true)
+                    ?? (string.IsNullOrWhiteSpace(g.JavaPath) ? "" : g.JavaPath);
+                var lines = EffectivePreview.Compose(new EffectivePreview.Input
+                {
+                    IsoOverride = isoCombo.SelectedIndex switch { 1 => true, 2 => false, _ => (bool?)null },
+                    GlobalIso = g.VersionIsolation,
+                    VersionJava = txtJava.Text.Trim(),
+                    GlobalJava = g.JavaPath,
+                    AutoJavaName = autoJava,
+                    MemAuto = chkMemory.IsChecked == true ? false : (bool?)null,
+                    MemMb = (int)sliderMem.Value,
+                    GlobalMemAuto = g.MemoryAuto,
+                    GlobalMemMb = g.MemoryMb,
+                    RecommendedMemMb = (int)SystemInfo.RecommendedMemoryMb(),
+                    WinMode = winModes[Math.Max(0, winModeCombo.SelectedIndex)].Value,
+                    WinW = ParseSize(txtWinW) ?? 0,
+                    WinH = ParseSize(txtWinH) ?? 0,
+                    CustomJvm = txtJvm.Text.Trim(),
+                    GlobalJvm = g.CustomJvmArgs,
+                    QuickServer = txtServer.Text.Trim(),
+                });
+                string Label(string key) => key switch
+                {
+                    "iso" => Find("S.Vs.IsoLabel") ?? "版本隔离",
+                    "java" => Find("S.Vs.JavaLabel") ?? "Java",
+                    "memory" => Find("S.Vs.MemLabel") ?? "内存",
+                    "window" => Find("S.Vs.WinLabel") ?? "窗口",
+                    "jvm" => Find("S.Vs.JvmLabel") ?? "JVM 参数",
+                    _ => Find("S.Vs.ServerLabel") ?? "进服",
+                };
+                string Value(EffectivePreview.Line l) => l.Key switch
+                {
+                    "iso" => (l.Value == "on"
+                        ? Find("S.Vs.IsoOnShort") ?? "独立（存档 / Mod 在版本目录内）"
+                        : Find("S.Vs.IsoOffShort") ?? "共用（与其他版本共用存档 / Mod）")
+                        + (l.Overridden ? Find("S.Vs.OverrideMark") ?? "（本版本覆盖）" : ""),
+                    "java" => l.Value.Length == 0
+                        ? Find("S.Vs.JavaNone") ?? "自动选择（未找到可用 Java，启动将失败）"
+                        : l.Value,
+                    "memory" => (l.Auto
+                        ? string.Format(Find("S.Vs.MemAutoValue") ?? "自动检测 {0} MB", l.Value)
+                        : l.Value + " MB")
+                        + (l.Overridden ? Find("S.Vs.OverrideMark") ?? "（本版本覆盖）" : ""),
+                    "window" => l.Value switch
+                    {
+                        "default" => "1280×720",
+                        "match-launcher" => Find("S.Vs.WinMatchShort") ?? "与启动器窗口一致",
+                        "custom-invalid" => Find("S.Vs.WinInvalid") ?? "自定义（宽高未填写有效值）",
+                        "global" => Find("S.Vs.WinGlobal") ?? "跟随全局设置",
+                        _ => l.Value,
+                    },
+                    "jvm" => l.Value.Length == 0
+                        ? Find("S.Vs.JvmNone") ?? "（无自定义参数，按全局优化开关注入）"
+                        : l.Value + (l.Overridden ? Find("S.Vs.OverrideMark") ?? "（本版本覆盖）" : ""),
+                    _ => l.Value.Length == 0
+                        ? Find("S.Vs.ServerNone") ?? "不预填"
+                        : l.Value,
+                };
+                txtPreview.Text = string.Join("\n", lines.Select(l => Label(l.Key) + "： " + Value(l)));
+            }
+            catch { txtPreview.Text = ""; }
+        }
+        isoCombo.SelectionChanged += (_, _) => UpdatePreview();
+        txtJava.TextChanged += (_, _) => UpdatePreview();
+        chkMemory.Checked += (_, _) => UpdatePreview();
+        chkMemory.Unchecked += (_, _) => UpdatePreview();
+        sliderMem.ValueChanged += (_, _) => UpdatePreview();
+        winModeCombo.SelectionChanged += (_, _) => UpdatePreview();
+        txtWinW.TextChanged += (_, _) => UpdatePreview();
+        txtWinH.TextChanged += (_, _) => UpdatePreview();
+        txtJvm.TextChanged += (_, _) => UpdatePreview();
+        txtServer.TextChanged += (_, _) => UpdatePreview();
+        UpdatePreview();
+
         // ---------- 分组：Mod 管理（v0.1.11 自「Mod 资源」页迁移至此） ----------
         root.Children.Add(GroupTitle("S.Vs.GroupMods", "Mod 管理"));
         root.Children.Add(Hint("S.Vs.ModsHint",
@@ -415,6 +561,7 @@ public static class VersionSettingsWindow
                 s.MemoryAuto = false;
                 s.MemoryMb = (int)sliderMem.Value;
             }
+            s.Hidden = hidden; // v0.16.11：隐藏标记一并落盘
             VersionSettingsStore.Save(version, s);
             win.Close();
         };
@@ -639,7 +786,8 @@ public static class VersionSettingsWindow
         FontSize = 14,
         FontWeight = FontWeights.SemiBold,
         Foreground = Primary(),
-        Margin = new Thickness(0, 16, 0, 4),
+        // v0.16.11：组间距 16→12（窗口高度收紧后单屏容纳更多分组）
+        Margin = new Thickness(0, 12, 0, 4),
     };
 
     private static TextBlock Hint(string key, string fallback) => new()
@@ -648,6 +796,6 @@ public static class VersionSettingsWindow
         FontSize = 11,
         Foreground = (Brush)System.Windows.Application.Current.Resources["TextFillColorSecondaryBrush"],
         TextWrapping = TextWrapping.Wrap,
-        Margin = new Thickness(0, 6, 0, 0),
+        Margin = new Thickness(0, 4, 0, 0),
     };
 }
