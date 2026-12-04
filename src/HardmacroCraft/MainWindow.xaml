@@ -4,6 +4,7 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:views="clr-namespace:HardmacroCraft.Views"
                  Title="Hardmacro Craft Launcher"
+                 Stylus.IsFlicksEnabled="False"
                  Width="960" Height="540"
                  MinWidth="900" MinHeight="520"
                  WindowStartupLocation="CenterScreen"

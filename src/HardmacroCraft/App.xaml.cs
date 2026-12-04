@@ -179,6 +179,10 @@ public partial class App : Application
             new RoutedEventHandler(OnScrollViewerLoadedForTouch),
             handledEventsToo: true);
 
+        // v0.16.13：触摸全面增强（UWP 式）—— ButtonBase 按下反馈 / 左缘右滑后退手势 /
+        // TextBox 触摸调起系统键盘；类处理器全局生效，页面零侵入（幂等）。
+        Services.TouchSupport.Enable();
+
         Services.BootLogger.Info($"应用语言 {AppSettings.Instance.Language} ...");
         ApplyLanguage(AppSettings.Instance.Language);
         // 主题在窗口创建前应用（深/浅/跟随系统），窗口内的所有 DynamicResource 颜色会随之统一

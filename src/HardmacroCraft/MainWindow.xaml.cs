@@ -3,8 +3,17 @@ using Wpf.Ui.Controls;
 
 namespace HardmacroCraft;
 
-public partial class MainWindow : FluentWindow
+/// <summary>
+/// Fluent 壳（Wpf.Ui NavigationView）。
+/// v0.16.13：IBackNavigation —— 触摸左缘右滑后退手势的宿主（TouchSupport 全局判定）。
+/// </summary>
+public partial class MainWindow : FluentWindow, Services.IBackNavigation
 {
+    /// <summary>v0.16.13 导航历史（后退手势用）：Naviaged 后压入离开的页面类型。</summary>
+    private readonly List<Type> _navHistory = new();
+    private Type? _lastNavType; // 当前页类型（后退抵消判定）
+    private bool _navBackInFlight; // 后退导航时不再压栈
+
     public MainWindow()
     {
         InitializeComponent();
@@ -71,6 +80,14 @@ public partial class MainWindow : FluentWindow
             RootNavigation.Navigated += (_, e) =>
             {
                 currentPage = e.Page as System.Windows.Controls.Page;
+                // v0.16.13：导航历史压栈（后退手势用）；后退触发的导航不重复压栈
+                if (currentPage != null)
+                {
+                    var t = currentPage.GetType();
+                    if (!_navBackInFlight && _lastNavType != null && _lastNavType != t)
+                        _navHistory.Add(_lastNavType);
+                    _lastNavType = t;
+                }
                 DisableNavigationViewOuterScrollWithRetry(); // v0.1.9：每次导航后确保关闭外层动态滚动
             };
         }
@@ -132,6 +149,28 @@ public partial class MainWindow : FluentWindow
             catch (Exception launchEx)
             { Services.BootLogger.Error("--launch 自启动失败: " + Services.BootLogger.Format(launchEx)); }
         };
+    }
+
+    /// <summary>
+    /// v0.16.13：后退（触摸左缘右滑手势 / Esc 长按等共用）。
+    /// 回到导航历史中的上一页；无历史返回 false。Wpf.Ui Navigate(类型) 直达。
+    /// </summary>
+    public bool TryNavigateBack()
+    {
+        if (_navHistory.Count == 0 || _lastNavType == typeof(Views.HomePage)) return false;
+        var target = _navHistory[^1];
+        if (target == _lastNavType && _navHistory.Count > 1) target = _navHistory[^2];
+        if (target == _lastNavType) return false;
+        _navBackInFlight = true;
+        try
+        {
+            RootNavigation.Navigate(target);
+            if (_navHistory.Count > 0) _navHistory.RemoveAt(_navHistory.Count - 1);
+        }
+        catch (Exception navEx)
+        { Services.BootLogger.Error("后退导航失败: " + Services.BootLogger.Format(navEx)); }
+        finally { _navBackInFlight = false; }
+        return true;
     }
 
     /// <summary>

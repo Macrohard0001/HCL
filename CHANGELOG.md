@@ -2,6 +2,48 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
+## v0.16.13
+
+**皮肤头像全面对齐 PCL（离线不再显示首字母）+ 原生触摸支持（UWP 式体验）**
+
+### 头像：皮肤头像管线统一重写（像 PCL 那样自动显示）
+
+- **离线账号不再显示"用户名首字"**：此前离线账号在皮肤 URL 的 switch 里落 `_ => null`，
+  UI 永远回落首字母圆形。现在按用户名走 mc-heads.net/avatar/{name}：撞名正版玩家显示
+  其皮肤头部，查不到给 Steve 默认头像 —— 与 PCL 的"离线也有头像"体验一致。
+- **统一管线 AvatarPipeline**：首页账号卡与账号管理面板此前各自实现拉取逻辑，现合并
+  为五级回退链（每一级失败自动下落，最终**永不为字母头像**）：
+  ① 离线本机自定义皮肤（config/skins/，无网络）→ ② 类型皮肤链（Mojang sessionserver /
+  authlib 验证站）裁 8×8 脸 → ③ 离线按名 mc-heads（已裁剪头部，含盔甲层）→
+  ④ 程序化默认脸（Steve / Alex 8×8 像素脸，与游戏内 UUID 奇偶选脸规则一致）。
+- **程序化默认脸**：此前默认脸走 pack URI 加载 Assets 伪 jpg（真机偶发异常导致整链
+  catch 回落首字母）；改为纯色数组程序化生成，零资源依赖、可无头测试、永不抛异常。
+- **7 天磁盘缓存**：离线按名头像缓存于便携 config/cache/avatars/（PNG 魔数校验，
+  任何缓存 IO 异常退化为直拉，不影响主链）。
+- 像素风 NearestNeighbor 缩放保持（PCL 同款锐利小像素）。
+
+### 触摸：原生触摸支持（跟手丝滑，类 UWP 体验）
+
+- **触摸按下视觉反馈**：WPF 触摸不触发 IsMouseOver / IsPressed 视觉态，此前触摸点击
+  按钮"毫无反应像没按上"。现在全局 ButtonBase 触摸按下整钮 60% 不透明度反馈
+  （EventManager 类处理器，页面零侵入）。
+- **左缘右滑后退手势**（UWP 灵魂手势）：触摸起点在窗口左缘 ≤36px、水平右滑 >110px
+  且基本水平（水平 ≥2× 垂直，防误伤纵向平移）→ 后退上一页；双壳统一通过
+  IBackNavigation 实现（Metro 壳同步还原侧栏选中态）。
+- **导航历史栈**：Metro / Fluent 双壳各自记录页面历史，后退手势 / 后续标题栏后退键
+  共用 TryNavigateBack()；首页即根不可再退。
+- **TextBox 触摸调起系统触摸键盘**：Win10 桌面模式不自动弹起，TabTip.exe 兜底
+  （5s 节流；Win11 自动弹不受影响；任何失败静默）。
+- **惯性平移调优**：沿用 v0.15.2 的 PanningMode=VerticalOnly + 0.006 减速（实测接近
+  系统手感）；双壳根元素显式 Stylus.IsFlicksEnabled=False 防系统 Flicks 手势冲突。
+
+### 质量
+
+- 回归测试 851 → **870 全绿**（+19：mc-heads URL 构造 / 磁盘缓存命中与降级 /
+  程序化默认脸数组契约 / 触摸增强注册与手势常量 / 后退栈文本契约 / 管线接入断言）。
+- Metro 壳契约断言保持（MetroWindow / PaneScroll / NavList Disabled / Frame PageHost /
+  页面级换骨合并 / 选中态均未破坏）。
+
 ## v0.16.12
 
 **Metro 交互架构修复（针对"只能看不能用"）+ 侧栏滚轮根治 + 异常风暴自愈升级**

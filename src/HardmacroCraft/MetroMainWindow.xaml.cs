@@ -14,12 +14,16 @@ namespace HardmacroCraft;
 /// ThemeStyle=metro 时由 App.OnStartup 启用（替代 Fluent 壳 MainWindow）：
 /// 窗框 MahApps MetroWindow（Win10 方形标题栏），导航窗格 Win10 NavigationView 式，
 /// 页面与 Fluent 壳完全共用（按类型缓存实例）。
+/// v0.16.13：IBackNavigation —— 触摸左缘右滑后退手势的宿主（TouchSupport 全局判定）。
 /// </summary>
-public partial class MetroMainWindow : MetroWindow
+public partial class MetroMainWindow : MetroWindow, IBackNavigation
 {
     private readonly Dictionary<Type, Page> _pages = new();
     private Page? _currentPage;
     private bool _suppressNavSelection; // 程序性选中（Esc 回主页）时防重入
+    /// <summary>v0.16.13 导航历史（后退手势用）：Navigate 成功后压入离开的页面类型。</summary>
+    private readonly List<Type> _navHistory = new();
+    private bool _navBackInFlight; // 后退导航时不再重复压栈
 
     public MetroMainWindow()
     {
@@ -144,6 +148,9 @@ public partial class MetroMainWindow : MetroWindow
     private void Navigate(Type pageType)
     {
         if (_currentPage is not null && _currentPage.GetType() == pageType) return;
+        // v0.16.13：压栈（后退手势用）；后退触发的导航不再压栈
+        if (!_navBackInFlight && _currentPage is not null)
+            _navHistory.Add(_currentPage.GetType());
         if (!_pages.TryGetValue(pageType, out var page))
         {
             page = (Page)Activator.CreateInstance(pageType)!;
@@ -169,6 +176,56 @@ public partial class MetroMainWindow : MetroWindow
         PageHost.Content = page;
         // v0.16.11：页面切换过渡动画（DubiIsland 式丝滑感，与 Fluent 壳同款）
         if (AppSettings.Instance.PageTransitions) AnimatePageIn(page);
+    }
+
+    /// <summary>
+    /// v0.16.13：后退（触摸左缘右滑手势 / 未来标题栏后退键共用）。
+    /// 回到导航历史中的上一页；无历史时回主页。同步还原侧栏选中态。
+    /// </summary>
+    public bool TryNavigateBack()
+    {
+        if (_currentPage is Views.HomePage) return false; // 首页即根，无处可退
+        Type target;
+        if (_navHistory.Count == 0)
+            target = typeof(Views.HomePage);
+        else
+        {
+            target = _navHistory[^1];
+            if (target == _currentPage?.GetType())
+                target = _navHistory.Count > 1 ? _navHistory[^2] : typeof(Views.HomePage);
+        }
+        _navBackInFlight = true;
+        try
+        {
+            SelectNavItemFor(target);
+            Navigate(target);
+            // 抵消 Navigate 刚压入的栈项（保持栈顶 == 上一页语义）
+            if (_navHistory.Count > 0) _navHistory.RemoveAt(_navHistory.Count - 1);
+        }
+        catch (Exception navEx)
+        { Services.BootLogger.Error("后退导航失败: " + Services.BootLogger.Format(navEx)); }
+        finally { _navBackInFlight = false; }
+        return true;
+    }
+
+    /// <summary>按页面类型还原侧栏 / 底栏选中（找不到对应项则清空选中，如导航兜底页）。</summary>
+    private void SelectNavItemFor(Type pageType)
+    {
+        _suppressNavSelection = true;
+        try
+        {
+            ListBoxItem? hit = NavList.Items.OfType<ListBoxItem>()
+                .FirstOrDefault(i => i.Tag is Type t && t == pageType)
+                ?? FooterNav.Items.OfType<ListBoxItem>()
+                .FirstOrDefault(i => i.Tag is Type t && t == pageType);
+            if (hit != null) hit.IsSelected = true;
+            else
+            {
+                NavList.SelectedItem = null;
+                FooterNav.SelectedItem = null;
+            }
+        }
+        finally { _suppressNavSelection = false; }
     }
 
     /// <summary>页面进入动画：淡入 + 轻微上移（EaseOut 曲线；失败不影响导航本身）。</summary>

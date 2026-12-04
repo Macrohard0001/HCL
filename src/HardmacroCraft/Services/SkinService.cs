@@ -97,6 +97,110 @@ public static class SkinService
         }
     }
 
+    // ==================== v0.16.13 离线头像：mc-heads 按名头部 + 磁盘缓存 ====================
+    // 痛点：离线账号此前走 switch 的 _ => null，UI 永远回落"用户名首字"（难看）。
+    // mc-heads.net/avatar/{name} 按用户名查 Mojang：撞名正版玩家 → 显示其皮肤头部；
+    // 查不到 → 返回 Steve 默认头像。两种情况都直接给出裁好的 8×8 头部 PNG（含盔甲层），
+    // UI 层无需再裁剪 —— 与 PCL 的"离线也有头像"体验对齐。
+
+    /// <summary>mc-heads 头像 URL（按用户名；尺寸 8–512 钳制，默认 64）。</summary>
+    public static string BuildMcHeadsAvatarUrl(string name, int size = 64)
+        => $"https://mc-heads.net/avatar/{Uri.EscapeDataString(name.Trim())}/{Math.Clamp(size, 8, 512)}";
+
+    /// <summary>
+    /// 离线账号的现成头部 PNG（已裁剪，可直接显示；7 天磁盘缓存）。
+    /// 非离线账号 / 名字为空返回 null（microsoft / authlib 走各自的皮肤贴图链）。
+    /// </summary>
+    public static async Task<byte[]?> GetHeadPngAsync(StoredAccount acc, HttpClient http, int size = 64)
+    {
+        if (acc.Type != "offline" || string.IsNullOrWhiteSpace(acc.Name)) return null;
+        var key = $"mc-heads-{acc.Name.Trim().ToLowerInvariant()}-{size}";
+        return await CachedPngAsync(key, async () =>
+        {
+            // DownloadSkinAsync 自带 PNG 魔数校验（mc-heads 查不到名字时返回 Steve 头像，恒 200）
+            return await DownloadSkinAsync(BuildMcHeadsAvatarUrl(acc.Name, size), http);
+        }, TimeSpan.FromDays(7));
+    }
+
+    /// <summary>头像磁盘缓存目录（便携 config/cache/avatars/）。</summary>
+    public static string AvatarCacheDir => Path.Combine(AppSettings.ConfigDir, "cache", "avatars");
+
+    /// <summary>
+    /// 带磁盘缓存的 PNG 获取：命中（TTL 内 + PNG 魔数有效）直接回缓存，否则拉取并落盘。
+    /// 任何 IO 异常都不致命 —— 退化为直接拉取（缓存只做加速，不做正确性依赖）。
+    /// </summary>
+    public static async Task<byte[]?> CachedPngAsync(string key, Func<Task<byte[]?>> fetch, TimeSpan ttl)
+    {
+        var safe = string.Concat(key.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.'));
+        try
+        {
+            Directory.CreateDirectory(AvatarCacheDir);
+            var file = Path.Combine(AvatarCacheDir, safe + ".png");
+            if (File.Exists(file) && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < ttl)
+            {
+                var cached = await File.ReadAllBytesAsync(file);
+                if (cached.Length > 8 && cached[0] == 0x89 && cached[1] == 0x50) return cached;
+            }
+            var fresh = await fetch();
+            if (fresh != null)
+            {
+                try { await File.WriteAllBytesAsync(file, fresh); } catch { /* 缓存失败不影响主链 */ }
+            }
+            return fresh;
+        }
+        catch
+        {
+            try { return await fetch(); } catch { return null; }
+        }
+    }
+
+    // ==================== v0.16.13 程序化默认脸（Steve / Alex 像素脸） ====================
+    // 此前默认脸走 pack URI 加载 /Assets/steve.jpg（8×8 PNG 伪装 jpg）——真机上偶发
+    // 异常导致整条头像链 catch 回落"用户名首字"。改为纯色数组程序化生成：零资源
+    // 依赖、可无头测试、永不抛异常，颜色布局贴近原版 Steve / Alex 脸部贴图。
+
+    /// <summary>按 UUID 奇偶规则返回 8×8 像素脸的 ARGB 色阵（64 项，行优先）。</summary>
+    public static int[] ProceduralFaceColors(string? uuid)
+        => PicksAlexDefault(uuid) ? AlexFaceColors : SteveFaceColors;
+
+    // 便捷色号（ARGB）
+    private const int C_HairBrown = unchecked((int)0xFF3F2D23); // Steve 深棕发
+    private const int C_HairOrange = unchecked((int)0xFF9C5530); // Alex 橙棕发
+    private const int C_SkinSteve = unchecked((int)0xFFC68863);
+    private const int C_SkinAlex = unchecked((int)0xFFC8A27C);
+    private const int C_EyeWhite = unchecked((int)0xFFFFFFFF);
+    private const int C_Purple = unchecked((int)0xFF4A3B8C); // Steve 紫瞳
+    private const int C_Green = unchecked((int)0xFF4E7A3E);  // Alex 绿瞳
+    private const int C_Nose = unchecked((int)0xFFAD7A5C);
+    private const int C_Mouth = unchecked((int)0xFF8E5F42);
+
+    /// <summary>Steve 8×8 脸（行优先：发/发/额/额/眼/鼻/嘴/颏）。</summary>
+    public static readonly int[] SteveFaceColors = BuildFace(C_HairBrown, C_SkinSteve, C_Purple);
+
+    /// <summary>Alex 8×8 脸（同布局，橙发 / 绿瞳 / 浅肤）。</summary>
+    public static readonly int[] AlexFaceColors = BuildFace(C_HairOrange, C_SkinAlex, C_Green);
+
+    private static int[] BuildFace(int hair, int skin, int iris)
+    {
+        // 行 0-1 头发；行 2-3 额头；行 4 眼（白+瞳对称）；行 5 鼻影；行 6 嘴；行 7 下巴
+        int[] px = new int[64];
+        for (var x = 0; x < 8; x++)
+        {
+            px[0 * 8 + x] = hair;
+            px[1 * 8 + x] = hair;
+            px[2 * 8 + x] = skin;
+            px[3 * 8 + x] = skin;
+            // 眼睛行：x1,x6 眼白；x2,x5 瞳（对称，与原版一致）
+            px[4 * 8 + x] = x switch { 1 or 6 => C_EyeWhite, 2 or 5 => iris, _ => skin };
+            // 鼻影行：x3,x4 略深
+            px[5 * 8 + x] = x is 3 or 4 ? C_Nose : skin;
+            // 嘴行：x3,x4 深
+            px[6 * 8 + x] = x is 3 or 4 ? C_Mouth : skin;
+            px[7 * 8 + x] = skin;
+        }
+        return px;
+    }
+
     // ==================== 默认头像（PCL 式 Steve / Alex 回退） ====================
     // 原版规则：账号 UUID 的 Java hashCode 为奇数 → Alex（纤细），偶数 → Steve（宽臂）。
     // 无皮肤账号（离线 / 未上传皮肤的正版）的头像即由此选择，与游戏内默认皮肤一致。

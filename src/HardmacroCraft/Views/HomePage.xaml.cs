@@ -302,52 +302,21 @@ public partial class HomePage : Page
     }
 
     /// <summary>
-    /// 拉取皮肤并裁剪头部作为头像（v0.1.5 全面对齐 PCL）：
-    /// 有皮肤 → 皮肤脸部（NearestNeighbor 像素风缩放）；
-    /// 无皮肤 / 无网络 → 按 UUID 奇偶回退 Steve / Alex 默认脸（与游戏内一致）；
-    /// 全部失败 → 首字母圆形。
+    /// 拉取头像（v0.16.13 统一管线 AvatarPipeline，全面对齐 PCL）：
+    /// 本机自定义皮肤 → 类型皮肤链（Mojang / authlib）→ 离线按名 mc-heads →
+    /// 程序化默认脸（Steve / Alex）。任一级失败自动下落，永不再回落"用户名首字"。
     /// </summary>
     private async Task LoadAvatarAsync(StoredAccount acc)
     {
         try
         {
-            var skinUrl = await SkinService.GetSkinUrlAsync(acc, App.LauncherService.Http);
-            byte[]? skin = skinUrl == null ? null : await SkinService.DownloadSkinAsync(skinUrl, App.LauncherService.Http);
-            System.Windows.Media.Imaging.CroppedBitmap? cropped = null;
-            if (skin != null)
-            {
-                // 封送回 UI 线程后解码裁剪：64×64 皮肤中头部位于 (8,8)-(16,16)
-                cropped = Dispatcher.Invoke(() =>
-                {
-                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                    using var ms = new MemoryStream(skin);
-                    bmp.BeginInit();
-                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                    bmp.StreamSource = ms;
-                    bmp.EndInit();
-                    bmp.Freeze();
-                    if (bmp.PixelWidth < 32 || bmp.PixelHeight < 32) return null;
-                    return new System.Windows.Media.Imaging.CroppedBitmap(bmp,
-                        new Int32Rect(8, 8, Math.Min(8, bmp.PixelWidth / 8), Math.Min(8, bmp.PixelHeight / 8)));
-                });
-            }
-            // 无皮肤：Steve / Alex 默认脸（UUID 奇偶，PCL 同款；离线账号 uuid 亦适用）
-            var facePath = SkinService.DefaultFacePath(acc.Uuid);
-            var fallback = new System.Windows.Media.Imaging.BitmapImage();
-            fallback.BeginInit();
-            fallback.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-            fallback.UriSource = new Uri(facePath, UriKind.Relative);
-            fallback.EndInit();
-            fallback.Freeze();
-            Dispatcher.Invoke(() =>
-            {
-                RenderOptions.SetBitmapScalingMode(ImgAvatar, BitmapScalingMode.NearestNeighbor);
-                ImgAvatar.Source = cropped ?? (ImageSource)fallback;
-                ImgAvatar.Visibility = Visibility.Visible;
-                TxtAvatar.Visibility = Visibility.Collapsed;
-            });
+            var src = await Services.AvatarPipeline.GetAvatarAsync(acc, App.LauncherService.Http);
+            RenderOptions.SetBitmapScalingMode(ImgAvatar, BitmapScalingMode.NearestNeighbor); // 像素风锐利缩放
+            ImgAvatar.Source = src;
+            ImgAvatar.Visibility = Visibility.Visible;
+            TxtAvatar.Visibility = Visibility.Collapsed;
         }
-        catch { /* 网络异常等保持字母头像 */ }
+        catch { /* 极端异常（控件已卸载等）保持字母头像，管线自身已多级兜底 */ }
     }
 
     /// <summary>从验证站地址提取主机名（如 littleskin.cn），用于账号类型第二行展示。</summary>

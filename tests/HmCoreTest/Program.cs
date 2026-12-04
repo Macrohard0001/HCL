@@ -4198,6 +4198,93 @@ try
 }
 catch (Exception ex) { Check("第 42 节 v0.16.11（Metro 强调色 / 快捷方式 / 生效预览 / 隐藏版本）", false, ex.Message); }
 
+// ==================== 第 43 节 v0.16.13：皮肤头像管线（离线告别首字母）+ 原生触摸 ====================
+try
+{
+    // —— mc-heads 按名头像 URL ——
+    Check("mc-heads URL 构造（基础）",
+        SkinService.BuildMcHeadsAvatarUrl("Steve") == "https://mc-heads.net/avatar/Steve/64");
+    Check("mc-heads URL 构造（空格转义 + 尺寸钳制 8–512）",
+        SkinService.BuildMcHeadsAvatarUrl("S t", 999) == "https://mc-heads.net/avatar/S%20t/512"
+        && SkinService.BuildMcHeadsAvatarUrl("Alex", 4) == "https://mc-heads.net/avatar/Alex/8");
+
+    // —— GetHeadPngAsync：非离线 / 空名短路（纯逻辑，不依赖网络） ——
+    Check("GetHeadPngAsync：微软账号短路返回 null（走 Mojang 皮肤链）",
+        await SkinService.GetHeadPngAsync(new StoredAccount { Type = "microsoft", Name = "Steve", Uuid = AuthService.OfflineUuid("Steve") }, new HttpClient()) == null);
+    Check("GetHeadPngAsync：离线空名返回 null",
+        await SkinService.GetHeadPngAsync(new StoredAccount { Type = "offline", Name = "  " }, new HttpClient()) == null);
+
+    // —— 磁盘缓存：拉取落盘 → TTL 内命中（fetch 只执行一次） ——
+    var png43 = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
+    var fetchCount = 0;
+    async Task<byte[]?> Fetch43() { fetchCount++; return png43; }
+    var first43 = await SkinService.CachedPngAsync("hcl-test-head-43", Fetch43, TimeSpan.FromDays(7));
+    var second43 = await SkinService.CachedPngAsync("hcl-test-head-43", Fetch43, TimeSpan.FromDays(7));
+    Check("头像磁盘缓存：首次拉取并落盘", first43 == png43 && fetchCount == 1
+        && File.Exists(Path.Combine(SkinService.AvatarCacheDir, "hcl-test-head-43.png")));
+    Check("头像磁盘缓存：TTL 内命中不再拉取", second43 != null && second43.SequenceEqual(png43) && fetchCount == 1);
+    try { File.Delete(Path.Combine(SkinService.AvatarCacheDir, "hcl-test-head-43.png")); } catch { }
+
+    // —— 缓存降级：fetch 抛异常 → 返回 null 而不炸 ——
+    var fail43 = await SkinService.CachedPngAsync("hcl-test-fail-43",
+        () => Task.FromException<byte[]?>(new IOException("网络断开")), TimeSpan.FromDays(7));
+    Check("头像缓存降级：fetch 异常 → null 不致命", fail43 == null);
+
+    // —— 程序化默认脸（Steve / Alex 像素脸，零资源依赖） ——
+    var steve43 = SkinService.ProceduralFaceColors("00000000-0000-0000-0000-000000000000");
+    var alex43 = SkinService.ProceduralFaceColors("FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF");
+    Check("程序化默认脸：64 像素 ARGB 数组", steve43.Length == 64 && alex43.Length == 64);
+    Check("程序化默认脸：Steve ≠ Alex（奇偶选脸规则生效）",
+        !SkinService.SteveFaceColors.SequenceEqual(SkinService.AlexFaceColors)
+        && SkinService.ProceduralFaceColors("00000000-0000-0000-0000-000000000000")
+            .SequenceEqual(SkinService.SteveFaceColors)); // 全零 UUID 偶 hashCode → Steve
+    Check("程序化默认脸：确定性（同 UUID 同脸）+ 非法 UUID 不炸",
+        steve43.SequenceEqual(SkinService.ProceduralFaceColors("00000000-0000-0000-0000-000000000000"))
+        && SkinService.ProceduralFaceColors(null).Length == 64
+        && SkinService.ProceduralFaceColors("not-a-uuid").Length == 64);
+    Check("程序化默认脸：脸部有内容（非全透明，含眼睛行白色）",
+        steve43.Any(c => (c >> 24 & 0xFF) != 0) && steve43.Contains(unchecked((int)0xFFFFFFFF)));
+
+    // —— 触摸增强：源码契约（无头环境不实例化 WPF） ——
+    var touch43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Services", "TouchSupport.cs")));
+    Check("触摸增强：IBackNavigation 契约 + 左缘手势常量 + 幂等 Enable",
+        touch43.Contains("interface IBackNavigation") && touch43.Contains("TryNavigateBack()")
+        && touch43.Contains("BackSwipeDistance = 110") && touch43.Contains("if (_enabled) return;"));
+    Check("触摸增强：按下反馈 / 触摸键盘 / handledEventsToo 全局注册",
+        touch43.Contains("Opacity *= 0.6") && touch43.Contains("TabTip.exe")
+        && touch43.Contains("handledEventsToo: true"));
+
+    // —— 双壳后退栈 + App 注册 + 根元素 flicks ——
+    var metroCs43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MetroMainWindow.xaml.cs")));
+    var fluentCs43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MainWindow.xaml.cs")));
+    Check("双壳后退：Metro / Fluent 均实现 IBackNavigation 并带导航历史栈",
+        metroCs43.Contains("MetroWindow, IBackNavigation") && metroCs43.Contains("_navHistory")
+        && fluentCs43.Contains("FluentWindow, Services.IBackNavigation") && fluentCs43.Contains("_navHistory"));
+    var metroXaml43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MetroMainWindow.xaml")));
+    var fluentXaml43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MainWindow.xaml")));
+    Check("双壳根元素显式 Stylus.IsFlicksEnabled=False（防 Flicks 手势冲突）",
+        metroXaml43.Contains("Stylus.IsFlicksEnabled=\"False\"")
+        && fluentXaml43.Contains("Stylus.IsFlicksEnabled=\"False\""));
+    var appCs43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "App.xaml.cs")));
+    Check("App 启动注册 TouchSupport.Enable()（类处理器全局生效）",
+        appCs43.Contains("Services.TouchSupport.Enable()"));
+
+    // —— 头像管线接入两处 UI（首页账号卡 + 账号管理面板） ——
+    var homeCs43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "HomePage.xaml.cs")));
+    var acctCs43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "AccountManager.cs")));
+    var pipeline43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Services", "AvatarPipeline.cs")));
+    Check("头像管线：首页 / 账号管理均走 AvatarPipeline.GetAvatarAsync",
+        homeCs43.Contains("AvatarPipeline.GetAvatarAsync") && acctCs43.Contains("AvatarPipeline.GetAvatarAsync"));
+    Check("头像管线：五级回退链完整（本地皮肤→Mojang/authlib→mc-heads→程序化脸）",
+        pipeline43.Contains("acc.SkinPath") && pipeline43.Contains("GetSkinUrlAsync")
+        && pipeline43.Contains("GetHeadPngAsync") && pipeline43.Contains("BuildProceduralFace"));
+
+    // —— 版本号 ——
+    var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
+    Check("版本号升至 0.16.13", csproj43.Contains("<Version>0.16.13</Version>"));
+}
+catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
+
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");
 return fail == 0 ? 0 : 1;
