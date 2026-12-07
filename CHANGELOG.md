@@ -2,6 +2,19 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
+## v0.16.15
+
+**修复：工具页无法打开（XamlParseException 崩溃）**
+
+- **根因**：工具页迁移向导卡片使用 `SymbolIcon Symbol="ArrowTransfer24"`，但 WPF-UI 4.3.0 的
+  `SymbolRegular` 枚举中没有该值 —— ToolsPage `InitializeComponent` 即抛
+  `XamlParseException`（"ArrowTransfer24 is not a valid value for SymbolRegular"），
+  点击《工具》导航必崩。v0.16.7 引入的遗留问题（WPF-UI 包升级后枚举值缺失）。
+- **修复**：改用语义相同的 `ArrowSwap24`（双向交换，贴合迁移向导）。
+- **加固**：以 .NET 反射对全项目 XAML 的全部 `Symbol="..."` 值与 `SymbolRegular`
+  枚举（9235 个值）精确对照校验，确认无第二颗同型地雷。
+- 回归测试保持 878 全绿（版本断言升至 0.16.15）。
+
 ## v0.16.14
 
 **世界探索器：生物群系种子地图（参考 wkd.gg/minecraft/world-explorer，本地化离线实现）**

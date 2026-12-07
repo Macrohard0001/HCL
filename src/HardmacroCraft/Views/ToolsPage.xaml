@@ -92,7 +92,7 @@
                         MouseLeftButtonDown="OpenMigration_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                            <ui:SymbolIcon Symbol="ArrowTransfer24" FontSize="18" Margin="0,0,8,0" />
+                            <ui:SymbolIcon Symbol="ArrowSwap24" FontSize="18" Margin="0,0,8,0" />
                             <TextBlock Text="{DynamicResource S.Tool.MigTitle}" Style="{StaticResource HmSectionTitle}" />
                         </StackPanel>
                         <TextBlock Text="{DynamicResource S.Tool.MigHint}" Style="{StaticResource HmHint}"

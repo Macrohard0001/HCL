@@ -4281,7 +4281,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.16.14", csproj43.Contains("<Version>0.16.14</Version>"));
+    Check("版本号升至 0.16.15", csproj43.Contains("<Version>0.16.15</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
