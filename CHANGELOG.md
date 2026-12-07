@@ -2,6 +2,31 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
+## v0.16.14
+
+**世界探索器：生物群系种子地图（参考 wkd.gg/minecraft/world-explorer，本地化离线实现）**
+
+### 新功能：世界探索器（种子地图工具升级）
+
+- **生物群系地图模式**：种子地图工具新增模式切换（史莱姆区块 / 生物群系地图）——输入种子
+  + 选择 MC 版本（1.21 / 1.20.6 / 1.19.4 / 1.19.2 / 1.18.2），不启动游戏即可预览该种子
+  生成的世界生物群系分布（Amidst 风格配色 + 中文名），建世界前先"验种"。
+- **cubiomes 引擎本地化**：引入 MIT 开源的 cubiomes C 引擎（Minecraft 生物群系/结构生成
+  算法事实标准），mingw-w64 交叉编译 win-x64 `Cubiomes.dll` + Linux 测试用 `libCubiomes.so`
+  （native/bin/），`hm_glue.c` 胶水层把 Generator/Range 结构体封装成基元类型 P/Invoke
+  接口（Services/CubiomesEngine.cs），全程离线计算、无网络依赖、不访问 wkd.gg。
+- **热门结构定位**：渲染网格上叠加村庄 / 沙漠神殿 / 掠夺者前哨 / 海底神庙 / 远古城市 /
+  试炼密室标记（外白内彩方点），快速找落点。
+- **光标生物群系查询**：悬停实时显示 区块/方块坐标 + 生物群系中文名与 id。
+- **版本映射走官方**：版本字符串 → cubiomes 内部枚举由官方 `str2mc` 完成，不硬编码。
+
+### 质量
+
+- cubiomes 官方测试套件（tests.c）静默全绿；新增回归断言 6 项：引擎加载 / 版本枚举对照
+  （1.21=28）/ scale4 网格值域 / seed0 biome 对照（river）/ 村庄定位非空 / 调色板覆盖与
+  未知 id 回落。测试在 Linux 以同源 libCubiomes.so 跑通同一份 C# 包装。
+- 原 870 断言全部保留。
+
 ## v0.16.13
 
 **皮肤头像全面对齐 PCL（离线不再显示首字母）+ 原生触摸支持（UWP 式体验）**

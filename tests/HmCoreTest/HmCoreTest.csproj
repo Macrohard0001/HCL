@@ -72,6 +72,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/MetroAccent.cs" Link="Services/MetroAccent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/LaunchShortcutService.cs" Link="Services/LaunchShortcutService.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/EffectivePreview.cs" Link="Services/EffectivePreview.cs" />
+    <!-- v0.16.14：世界探索器引擎（cubiomes P/Invoke，纯逻辑可测）+ native so 随测试输出 -->
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/CubiomesEngine.cs" Link="Services/CubiomesEngine.cs" />
+    <None Include="$(MSBuildThisFileDirectory)../../native/bin/libCubiomes.so" CopyToOutputDirectory="PreserveNewest" Link="libCubiomes.so" />
   </ItemGroup>
 
   <ItemGroup>

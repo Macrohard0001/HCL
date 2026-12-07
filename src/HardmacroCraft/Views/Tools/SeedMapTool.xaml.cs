@@ -28,10 +28,28 @@ public partial class SeedMapTool : UserControl
     private bool _panning;
     private Point _dragStart;
     private System.Windows.Vector _transStart;
+    // v0.16.14：生物群系地图模式状态
+    private bool _biomeMode;
+    private int _biomeRadiusBlocks;   // 网格半径（方块坐标）
+    private int[]? _biomeGrid;        // scale=4 生物群系网格（供光标零成本查询）
+    private int _biomeHalf;           // biome 网格半径
 
     public SeedMapTool()
     {
         InitializeComponent();
+    }
+
+    /// <summary>v0.16.14：算法图层模式切换（史莱姆区块 / 生物群系地图），版本下拉仅生物群系模式可见。</summary>
+    private void Mode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (CbVersion is null) return; // XAML 初始化期间触发
+        _biomeMode = RbBiome.IsChecked == true;
+        CbVersion.Visibility = _biomeMode ? Visibility.Visible : Visibility.Collapsed;
+        TxtSeedPos.Text = "";
+        if (SeedMapHost.Visibility == Visibility.Visible)
+            TxtStatus.Text = _biomeMode
+                ? (string?)TryFindResource("S.Tool.BiomeLegend") ?? ""
+                : (string?)TryFindResource("S.Tool.SeedLegend") ?? "";
     }
 
     private void BtnGenerate_Click(object sender, RoutedEventArgs e)
@@ -47,9 +65,16 @@ public partial class SeedMapTool : UserControl
         if (!int.TryParse(TxtRange.Text.Trim(), out var radius) || radius is < 5 or > 64)
             radius = 40; // 缺省半径 40 区块（±320 格），够挑挂机塔位置
 
-        var size = radius * 2 + 1;
         _seed = seed;
         _seedRadius = radius;
+
+        if (_biomeMode)
+        {
+            RenderBiomeMap(seed, radius);
+            return;
+        }
+
+        var size = radius * 2 + 1;
         _seedMap = SlimeChunkFinder.Map(seed, -radius, radius, -radius, radius, out var slimeCount);
 
         var bmp = new WriteableBitmap(size * ChunkPx, size * ChunkPx, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null);
@@ -111,6 +136,92 @@ public partial class SeedMapTool : UserControl
         }
     }
 
+    /// <summary>
+    /// v0.16.14 世界探索器：生物群系地图渲染 —— cubiomes 引擎生成 scale=4 网格
+    /// （1 biome = 4px，与史莱姆模式画布尺寸一致），叠加热门结构标记，支持点击查 biome。
+    /// </summary>
+    private void RenderBiomeMap(long seed, int radiusChunk)
+    {
+        var versionString = ((ComboBoxItem)(CbVersion.SelectedItem ?? CbVersion.Items[0])).Tag as string ?? "1.21";
+        try
+        {
+            using var engine = CubiomesEngine.Create(versionString, seed);
+            if (engine is null)
+            {
+                TxtStatus.Text = string.Format(
+                    (string?)TryFindResource("S.Tool.BiomeEngineFail") ?? "cubiomes 引擎初始化失败（版本或种子无效）：{0}",
+                    versionString);
+                return;
+            }
+
+            // 区块半径 → biome 坐标半径（16 块 / 4 = 4 biome 每区块）
+            var biomeHalf = radiusChunk * 4;                     // biome 网格半径
+            var w = biomeHalf * 2;
+            _biomeRadiusBlocks = radiusChunk * 16;               // 方块半径
+            var grid = engine.GenBiomeGrid(4, -biomeHalf, 64, -biomeHalf, w, w);
+            _biomeGrid = grid;
+            _biomeHalf = biomeHalf;
+            _biomeRadiusBlocks = radiusChunk * 16;               // 方块半径
+
+            // 位图：1 biome = BiomePx 像素
+            const int BiomePx = 4;
+            var bmp = new WriteableBitmap(w * BiomePx, w * BiomePx, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null);
+            var stride = w * BiomePx * 4;
+            var pixels = new uint[w * BiomePx * w * BiomePx];
+            for (var bz = 0; bz < w; bz++)
+                for (var bx = 0; bx < w; bx++)
+                {
+                    var color = BiomePalette.ColorBgra(grid[bz * w + bx]);
+                    for (var py = 0; py < BiomePx; py++)
+                    {
+                        var rowBase = (bz * BiomePx + py) * stride / 4 + bx * BiomePx;
+                        for (var px = 0; px < BiomePx; px++)
+                            pixels[rowBase + px] = color;
+                    }
+                }
+
+            // 结构标记叠加（画进位图：外白内彩 2px 方点，直径 6px）
+            var structureCount = 0;
+            var regHalf = radiusChunk / 8 + 1; // 结构区域坐标范围
+            foreach (var (type, name, color) in HmStructures.Common)
+            {
+                foreach (var (sx, sz, _, _) in CubiomesEngine.FindStructures(type, engine.McVersion, seed, -regHalf, regHalf))
+                {
+                    var px = (sx + _biomeRadiusBlocks) * BiomePx / 4 - 3;
+                    var pz = (sz + _biomeRadiusBlocks) * BiomePx / 4 - 3;
+                    if (px < 0 || pz < 0 || px + 6 >= w * BiomePx || pz + 6 >= w * BiomePx) continue;
+                    for (var dy = -1; dy <= 6; dy++)
+                        for (var dx = -1; dx <= 6; dx++)
+                        {
+                            if (dx < 0 || dx > 5 || dy < 0 || dy > 5) continue; // 1px 白边
+                            var edge = dx == 0 || dy == 0 || dx == 5 || dy == 5;
+                            var gx = px + dx; var gz = pz + dy;
+                            if (gx < 0 || gz < 0 || gx >= w * BiomePx || gz >= w * BiomePx) continue;
+                            pixels[gz * stride / 4 + gx] = edge ? 0xFFFFFFFFu : color;
+                        }
+                    structureCount++;
+                }
+            }
+
+            bmp.WritePixels(new Int32Rect(0, 0, w * BiomePx, w * BiomePx), pixels, stride, 0);
+            SeedMapImage.Source = bmp;
+            SeedMapScale.ScaleX = SeedMapScale.ScaleY = 1;
+            SeedMapTranslate.X = SeedMapTranslate.Y = 0;
+            SeedMapHost.Visibility = Visibility.Visible;
+            TxtSeedPos.Visibility = Visibility.Visible;
+            TxtSeedPos.Text = "";
+            TxtStatus.Text = string.Format(
+                (string?)TryFindResource("S.Tool.BiomeStats") ?? "已渲染 {0}×{1} 生物群系网格 · 检测到结构 {2} 处（圆点标记）",
+                w, w, structureCount) + "\n" +
+                ((string?)TryFindResource("S.Tool.BiomeLegend") ?? "");
+        }
+        catch (Exception ex)
+        {
+            TxtStatus.Text = string.Format(
+                (string?)TryFindResource("S.Tool.BiomeEngineFail") ?? "cubiomes 引擎初始化失败（版本或种子无效）：{0}", ex.Message);
+        }
+    }
+
     /// <summary>宿主坐标 → 底图区块坐标（含变换反解与越界判定）。</summary>
     private (int ChunkX, int ChunkZ)? ChunkAt(Point hostPos)
     {
@@ -154,6 +265,22 @@ public partial class SeedMapTool : UserControl
         {
             var tpl = (string?)TryFindResource("S.Tool.SeedPos") ?? "区块 ({0}, {1}) · 方块 ({2}, {3})";
             TxtSeedPos.Text = string.Format(tpl, cx, cz, cx * 16, cz * 16);
+            // v0.16.14：生物群系模式下追加 biome 名（从已渲染网格零成本查询）
+            if (_biomeMode && _biomeGrid is not null)
+            {
+                var px = (cx * 16 + 8 + _biomeRadiusBlocks) / 4;
+                var pz = (cz * 16 + 8 + _biomeRadiusBlocks) / 4;
+                var gx = px + _biomeHalf;
+                var gz = pz + _biomeHalf;
+                var w = _biomeHalf * 2;
+                if (gx >= 0 && gz >= 0 && gx < w && gz < w)
+                {
+                    var id = _biomeGrid[gz * w + gx];
+                    TxtSeedPos.Text = string.Format(
+                        (string?)TryFindResource("S.Tool.BiomePos") ?? "区块 ({0}, {1}) · 方块 ({2}, {3}) · 生物群系：{4}",
+                        cx, cz, cx * 16, cz * 16, BiomePalette.Name(id) + $" (id={id})");
+                }
+            }
         }
         else
         {

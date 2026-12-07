@@ -782,6 +782,14 @@
     <sys:String x:Key="S.Tool.SeedBig">Open in large viewer</sys:String>
     <sys:String x:Key="S.Tool.SeedReset">Reset view</sys:String>
     <sys:String x:Key="S.Tool.SeedLegend">Drag to pan · wheel to zoom · cursor shows chunk/block coords · green=slime chunk, yellow=best farm spot</sys:String>
+    <!-- v0.16.14 World Explorer (biome map mode) -->
+    <sys:String x:Key="S.Tool.SlimeMode">Slime chunks</sys:String>
+    <sys:String x:Key="S.Tool.BiomeMode">Biome map (World Explorer)</sys:String>
+    <sys:String x:Key="S.Tool.McVersion">MC version</sys:String>
+    <sys:String x:Key="S.Tool.BiomeLegend">Drag to pan · wheel to zoom · color=biome · dots=structures (red=village orange=desert pyramid blue=outpost yellow=monument purple=ancient city cyan=trial chambers)</sys:String>
+    <sys:String x:Key="S.Tool.BiomePos">Chunk ({0}, {1}) · Block ({2}, {3}) · Biome: {4}</sys:String>
+    <sys:String x:Key="S.Tool.BiomeStats">Rendered {0}×{1} biome grid · {2} structures marked as dots</sys:String>
+    <sys:String x:Key="S.Tool.BiomeEngineFail">cubiomes engine init failed (bad version or seed): {0}</sys:String>
     <sys:String x:Key="S.Tool.SeedPos">Chunk ({0}, {1}) · Block ({2}, {3})</sys:String>
     <sys:String x:Key="S.Tool.SeedFirst">Generate the seed map first.</sys:String>
     <sys:String x:Key="S.Tool.SeedExportFail">Export failed:</sys:String>

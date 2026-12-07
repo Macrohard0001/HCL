@@ -14,9 +14,9 @@
     <Copyright>Copyright (c) 2026 Fox_Ryn (Macrohard0001)</Copyright>
     <FileDescription>Hardmacro Craft Launcher</FileDescription>
     <RootNamespace>HardmacroCraft</RootNamespace>
-    <Version>0.16.13</Version>
-    <AssemblyVersion>0.16.13.0</AssemblyVersion>
-    <FileVersion>0.16.13.0</FileVersion>
+    <Version>0.16.14</Version>
+    <AssemblyVersion>0.16.14.0</AssemblyVersion>
+    <FileVersion>0.16.14.0</FileVersion>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -53,6 +53,16 @@
     <Resource Include="Assets\Quilt.jpg" />
     <Resource Include="Assets\steve.jpg" />
     <Resource Include="Assets\alex.jpg" />
+  </ItemGroup>
+
+  <!-- v0.16.14 世界探索器：cubiomes（MIT）本机引擎二进制 —— 
+       Windows 用 Cubiomes.dll（win-x64，mingw-w64 交叉编译），
+       Linux 测试用 libCubiomes.so；DllImport("Cubiomes") 各取所需。 -->
+  <ItemGroup>
+    <None Include="..\..\native\bin\Cubiomes.dll" CopyToOutputDirectory="PreserveNewest"
+          Link="Cubiomes.dll" Visible="false" />
+    <None Include="..\..\native\bin\libCubiomes.so" CopyToOutputDirectory="PreserveNewest"
+          Link="libCubiomes.so" Visible="false" />
   </ItemGroup>
 
 </Project>

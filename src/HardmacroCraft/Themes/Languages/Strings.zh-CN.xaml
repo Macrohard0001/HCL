@@ -782,6 +782,14 @@
     <sys:String x:Key="S.Tool.SeedBig">打开大图窗口</sys:String>
     <sys:String x:Key="S.Tool.SeedReset">重置视图</sys:String>
     <sys:String x:Key="S.Tool.SeedLegend">拖动平移 · 滚轮缩放 · 光标显示区块/方块坐标 · 绿=史莱姆区块，黄=最佳挂机点</sys:String>
+    <!-- v0.16.14 世界探索器（生物群系地图模式） -->
+    <sys:String x:Key="S.Tool.SlimeMode">史莱姆区块</sys:String>
+    <sys:String x:Key="S.Tool.BiomeMode">生物群系地图（世界探索器）</sys:String>
+    <sys:String x:Key="S.Tool.McVersion">MC 版本</sys:String>
+    <sys:String x:Key="S.Tool.BiomeLegend">拖动平移 · 滚轮缩放 · 色块=生物群系 · 圆点=结构（红=村庄 橙=沙漠神殿 蓝=前哨 黄=海底神庙 紫=远古城市 青=试炼密室）</sys:String>
+    <sys:String x:Key="S.Tool.BiomePos">区块 ({0}, {1}) · 方块 ({2}, {3}) · 生物群系：{4}</sys:String>
+    <sys:String x:Key="S.Tool.BiomeStats">已渲染 {0}×{1} 生物群系网格 · 检测到结构 {2} 处（圆点标记）</sys:String>
+    <sys:String x:Key="S.Tool.BiomeEngineFail">cubiomes 引擎初始化失败（版本或种子无效）：{0}</sys:String>
     <sys:String x:Key="S.Tool.SeedPos">区块 ({0}, {1}) · 方块 ({2}, {3})</sys:String>
     <sys:String x:Key="S.Tool.SeedFirst">请先生成种子地图。</sys:String>
     <sys:String x:Key="S.Tool.SeedExportFail">导出失败：</sys:String>

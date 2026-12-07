@@ -4281,9 +4281,44 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.16.13", csproj43.Contains("<Version>0.16.13</Version>"));
+    Check("版本号升至 0.16.14", csproj43.Contains("<Version>0.16.14</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
+
+// ==================== 第 44 节 v0.16.14：世界探索器（cubiomes 引擎 P/Invoke） ====================
+try
+{
+    // ① 版本字符串解析（官方 str2mc，实测基准值）
+    using var engine = CubiomesEngine.Create("1.21", 0);
+    Check("44.1 cubiomes 引擎加载（libCubiomes.so / Cubiomes.dll）", engine is not null);
+    if (engine is not null)
+    {
+        Check("44.2 版本枚举值 1.21=28（str2mc 对照基准）", engine.McVersion == 28);
+
+        // ② 生物群系网格生成：seed 0 / 1.21 的 (0,64,0) 与周边网格 —— 与 C 参考程序对照
+        var grid = engine.GenBiomeGrid(4, 0, 64, 0, 4, 4);
+        Check("44.3 scale4 网格 4×4 非空且值域有效", grid.Length == 16 && grid.All(g => g >= -1));
+        Check("44.4 seed0 (0,64,0) = river(7)（getBiomeAt 对照基准）",
+            engine.BiomeAt(0, 64, 0) == 7);
+
+        // ③ 结构定位：seed 12345 周边应有村庄（Village=4）
+        var villages = CubiomesEngine.FindStructures(4, engine.McVersion, 12345, -4, 4);
+        Check("44.5 seed12345 ±4 区域村庄定位非空", villages.Count > 0);
+
+        // ④ 网格与单点一致性：网格 (0,64,0) 首格 == 单点查询
+        Check("44.6 网格首格与单点查询一致", grid[0] == engine.BiomeAt(0, 64, 0));
+
+        // ⑤ 调色板覆盖：主 biome + 1.18 新生代 id 都有中文名与颜色
+        Check("44.7 调色板：ocean/plains/155 原生白桦森林均有色名",
+            BiomePalette.Name(0) == "海洋" && BiomePalette.Name(1) == "平原"
+            && BiomePalette.Name(155) == "原生白桦森林"
+            && BiomePalette.ColorBgra(0) != BiomePalette.ColorBgra(1));
+
+        // ⑥ 未知 id 回落灰
+        Check("44.8 未知 id 回落灰色调色板", BiomePalette.Name(9999) == "未知生物群系");
+    }
+}
+catch (Exception ex) { Check("第 44 节 v0.16.14（世界探索器 cubiomes 引擎）", false, ex.Message); }
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");

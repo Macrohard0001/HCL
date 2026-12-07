@@ -31,6 +31,25 @@
                    TextWrapping="Wrap" />
         <TextBlock x:Name="TxtSeedPos" Style="{StaticResource HmHint}" Margin="0,8,0,0"
                    TextWrapping="Wrap" FontWeight="Medium" Visibility="Collapsed" />
+        <!-- v0.16.14 世界探索器：算法图层模式切换（史莱姆 / 生物群系地图） -->
+        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <RadioButton x:Name="RbSlime" GroupName="SeedMapMode" IsChecked="True"
+                         Content="{DynamicResource S.Tool.SlimeMode}" Margin="0,0,16,0"
+                         Checked="Mode_Changed" />
+            <RadioButton x:Name="RbBiome" GroupName="SeedMapMode"
+                         Content="{DynamicResource S.Tool.BiomeMode}"
+                         Checked="Mode_Changed" />
+            <TextBlock Text="{DynamicResource S.Tool.McVersion}" Style="{StaticResource HmHint}"
+                       VerticalAlignment="Center" Margin="20,0,8,0" />
+            <ComboBox x:Name="CbVersion" Width="110" Height="30" SelectedIndex="0"
+                      Visibility="Collapsed">
+                <ComboBoxItem Content="1.21" Tag="1.21" IsSelected="True" />
+                <ComboBoxItem Content="1.20.6" Tag="1.20.6" />
+                <ComboBoxItem Content="1.19.4" Tag="1.19.4" />
+                <ComboBoxItem Content="1.19.2" Tag="1.19.2" />
+                <ComboBoxItem Content="1.18.2" Tag="1.18.2" />
+            </ComboBox>
+        </StackPanel>
         <!-- 内置种子地图 —— 拖动平移 / 滚轮缩放 / 光标实时区块与方块坐标；
              地图本体是纯算法生成的史莱姆区块图层（无地形生成依赖），最佳挂机点黄色高亮 -->
         <Grid x:Name="SeedMapHost" MaxHeight="460" Margin="0,10,0,0"
