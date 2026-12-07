@@ -88,6 +88,7 @@ public static class MapViewerWindow
         grid.Children.Add(scroll);
         grid.Children.Add(bottom);
         win.Content = grid;
+        Services.FluentDialog.SetContent(win, grid); // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭
         win.Show();
     }
 }

@@ -2,6 +2,31 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
+## v0.16.16
+
+**修复：大量子窗口没有关闭按钮 + UI/交互巡检**
+
+### 关闭按钮全覆盖（用户反馈"很多页面没有关闭按钮"）
+
+- **根因**：ExtendsContentIntoTitleBar=true 的 FluentWindow 若内容里没有 `ui:TitleBar`
+  控件，WPF 不绘制任何系统标题栏按钮 —— 窗口只能 Alt+F4 关闭。项目里 fix5 的
+  `FluentDialog.SetContent`（标题栏 + Esc 关闭）此前只覆盖了 10 余个窗口，仍有一批
+  窗口漏挂。
+- **补挂 5 处**（全部走统一 FluentDialog，标题栏含最小化/最大化/关闭 + Esc 关闭）：
+  1. **ToolHostWindow** —— 所有工具页独立窗口宿主（种子地图 / 世界存档 / 日志 / 回收站
+     / 截图 / 速通 / 服务器状态 / 医生诊断等全部工具，用户最常点、缺口最大）
+  2. **MapViewerWindow** —— 世界地图查看器
+  3. **ScreenshotViewerWindow** —— 截图查看器
+  4. **MigrationWindow** —— 迁移向导
+  5. **UpdateModAskDialog** —— Mod 更新询问（顶部 46px 假标题留白改 16px，真标题栏到位）
+- **静态盘点兜底**：脚本对全项目每个 `Show()/ShowDialog()` 调用点回溯 60 行检查
+  SetContent/TitleBar —— 确认 0 缺口、无重复注入；3 个 XAML 窗口
+  （MicrosoftLogin / AuthlibLogin / LoaderPicker）确认自带 ui:TitleBar + Esc。
+
+### 质量
+
+- 回归 878 全绿（版本断言升至 0.16.16）；主工程 0 错误。
+
 ## v0.16.15
 
 **修复：工具页无法打开（XamlParseException 崩溃）**

@@ -111,6 +111,7 @@ public static class ScreenshotViewerWindow
         grid.Children.Add(toolbar);
         grid.Children.Add(list);
         win.Content = grid;
+        Services.FluentDialog.SetContent(win, grid); // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭
         win.Show();
     }
 

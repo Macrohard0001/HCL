@@ -36,6 +36,7 @@ public static class ToolHostWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
         win.Content = scroll;
+        Services.FluentDialog.SetContent(win, scroll); // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭
         win.Show();
     }
 

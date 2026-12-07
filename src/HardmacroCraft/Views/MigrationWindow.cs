@@ -123,6 +123,7 @@ public static class MigrationWindow
         grid.Children.Add(list);
         grid.Children.Add(buttons);
         win.Content = grid;
+        Services.FluentDialog.SetContent(win, grid); // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭
 
         Rescan();
         win.ShowDialog();

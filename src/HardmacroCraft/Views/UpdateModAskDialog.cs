@@ -68,7 +68,7 @@ public static class UpdateModAskDialog
 
         win.Content = new Border
         {
-            Padding = new Thickness(24, 46, 24, 20),
+            Padding = new Thickness(24, 16, 24, 20), // v0.16.16：顶部 46→16（有真标题栏，不再给假标题留白）
             Child = new StackPanel
             {
                 Children =
@@ -78,6 +78,7 @@ public static class UpdateModAskDialog
                 },
             },
         };
+        Services.FluentDialog.SetContent(win, (Border)win.Content); // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭
 
         win.ShowDialog();
         return (choice, applyAll);
