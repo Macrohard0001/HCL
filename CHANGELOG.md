@@ -2,6 +2,24 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
+## v0.16.20
+
+**微软正版登录开箱即用（免费 OAuth 方案）+ OAuth 方案调研**
+
+### 微软登录（OAuth）
+
+- 调研三大开源启动器的 MSA client_id 策略：
+  - **HMCL**：构建期注入（系统属性 `hmcl.microsoft.auth.id` / JAR manifest），源码不含
+  - **FCL**：构建期注入（环境变量 `OAUTH_API_KEY` → `resValue`），源码不含
+  - **PCL SE**：源码公开 fallback 公共客户端 `d4915fd6-8245-4bd4-a150-396834b705b5`
+- 采纳 PCL SE 方案：默认 `AzureClientId` 采用其公开 fallback（设备码流程已实测有效），**微软登录无需注册 Azure 应用即可使用**
+- 设置页仍可覆盖为自己注册的 Azure 应用 ID（注册免费，参照 AzureGuideWindow 分步引导）
+- 新增第 48 节回归（默认 ID 格式 / 硬编码存在 / 设备码端点实测接受），回归 894 全绿
+
+### CurseForge API Key
+
+- 无代码改动：设置页 CurseForge API Key 字段照常使用。Key 免费，console.curseforge.com 申请（详见 Release 说明），请勿使用他人授权范围之外的 Key。
+
 ## v0.16.19
 
 **修复：工具窗口打开即崩溃（"already logical child of another element"）**

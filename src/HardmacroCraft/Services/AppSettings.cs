@@ -55,7 +55,12 @@ public class AppSettings
     };
 
     public string Language { get; set; } = "zh-CN";
-    public string AzureClientId { get; set; } = "";
+    /// <summary>
+    /// 微软登录 Azure Client ID（v0.16.20 起默认采用 PCL SE 开源仓库公开的 fallback 公共客户端
+    /// d4915fd6-8245-4bd4-a150-396834b705b5，设备码流程已验证可用，微软登录开箱即用；
+    /// 用户可在设置页覆盖为自己注册的 Azure 应用 —— 免费，参照 AzureGuideWindow 引导）。
+    /// </summary>
+    public string AzureClientId { get; set; } = "d4915fd6-8245-4bd4-a150-396834b705b5";
     /// <summary>版本隔离：每个版本独立的存档 / mod / 资源包目录（类似 PCL 的版本隔离）。</summary>
     public bool VersionIsolation { get; set; } = true;
     public string LastVersion { get; set; } = "";

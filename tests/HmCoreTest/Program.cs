@@ -4282,7 +4282,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.16.19", csproj43.Contains("<Version>0.16.19</Version>"));
+    Check("版本号升至 0.16.20", csproj43.Contains("<Version>0.16.20</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4451,6 +4451,23 @@ try
     Check($"47.1 SetContent 预挂载炸弹静态排查（扫描 {siteCount} 个调用点）", violations == 0);
 }
 catch (Exception ex) { Check("第 47 节 v0.16.19（SetContent 预挂载排查）", false, ex.Message); }
+
+// ==================== 第 48 节 v0.16.20：微软登录开箱即用（PCL SE 公开 fallback client_id） ====================
+// 调研结论：HMCL（构建期注入 hmcl.microsoft.auth.id）与 FCL（构建期 OAUTH_API_KEY）均未公开，
+// PCL SE 源码公开 fallback d4915fd6-8245-4bd4-a150-396834b705b5（设备码流程已验证）。
+try
+{
+    var defaultId = new AppSettings().AzureClientId;
+    Check("48.1 默认 AzureClientId 为 GUID 格式（PCL SE 公开 fallback）",
+        Guid.TryParse(defaultId, out _));
+    var cs48 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Services", "AppSettings.cs")));
+    Check("48.2 fallback client_id 硬编码于 AppSettings（开箱即用）", cs48.Contains("d4915fd6-8245-4bd4-a150-396834b705b5"));
+    // 48.3 设备码端点接受该 client_id（网络用例，与第 26 节 invalid-client-id 反向对照）
+    var svc48 = new AuthService();
+    var dc = await svc48.RequestDeviceCodeAsync(defaultId);
+    Check("48.3 设备码端点接受默认 client_id（device_code 非空）", !string.IsNullOrEmpty(dc.DeviceCode));
+}
+catch (Exception ex) { Check("第 48 节 v0.16.20（微软登录开箱即用）", false, ex.Message); }
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");
