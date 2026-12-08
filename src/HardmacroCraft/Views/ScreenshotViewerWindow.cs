@@ -110,7 +110,7 @@ public static class ScreenshotViewerWindow
         Grid.SetRow(list, 1);
         grid.Children.Add(toolbar);
         grid.Children.Add(list);
-        win.Content = grid;
+        // v0.16.19：预挂载已移除 —— SetContent 会以 Grid 重新承载 grid
         Services.FluentDialog.SetContent(win, grid); // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭
         win.Show();
     }

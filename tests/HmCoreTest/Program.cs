@@ -4282,7 +4282,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.16.18", csproj43.Contains("<Version>0.16.18</Version>"));
+    Check("版本号升至 0.16.19", csproj43.Contains("<Version>0.16.19</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4422,6 +4422,35 @@ try
     File.Delete(pngPath);
 }
 catch (Exception ex) { Check("第 46 节 v0.16.18（本地 Yggdrasil 离线换肤）", false, ex.Message); }
+
+// ==================== 第 47 节 v0.16.19：SetContent 预挂载炸弹静态排查 ====================
+// 崩溃复盘：ToolHostWindow/MapViewer/Migration/ScreenshotViewer 在 SetContent 前执行
+// win.Content = X，SetContent 又把 X 塞进 Grid → "already logical child of another element"，
+// 每次打开工具窗必崩。静态扫描：传给 SetContent(win, X) 的 X 不得在前面 15 行内被 win.Content 预挂。
+try
+{
+    int siteCount = 0, violations = 0;
+    var viewRoot = FindUp(Path.Combine("src", "HardmacroCraft"));
+    foreach (var file in Directory.GetFiles(viewRoot, "*.cs", SearchOption.AllDirectories))
+    {
+        var lines = File.ReadAllLines(file).ToList();
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(lines[i], @"FluentDialog\.SetContent\((?:win|this|owner), (\w+)\)");
+            if (m is not { Success: true }) continue;
+            siteCount++;
+            var elem = m.Groups[1].Value;
+            for (int j = Math.Max(0, i - 15); j < i; j++)
+                if (System.Text.RegularExpressions.Regex.IsMatch(lines[j], $@"(?:win|this)\.Content = {elem}\b"))
+                {
+                    violations++;
+                    Console.WriteLine($"    违规: {Path.GetFileName(file)}:{j + 1} 预挂 {elem} 后又传给 SetContent");
+                }
+        }
+    }
+    Check($"47.1 SetContent 预挂载炸弹静态排查（扫描 {siteCount} 个调用点）", violations == 0);
+}
+catch (Exception ex) { Check("第 47 节 v0.16.19（SetContent 预挂载排查）", false, ex.Message); }
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");

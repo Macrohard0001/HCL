@@ -2,6 +2,12 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
+## v0.16.19
+
+**修复：工具窗口打开即崩溃（"already logical child of another element"）**
+
+v0.16.16 统一标题栏改造时，ToolHostWindow / MapViewer / Migration / ScreenshotViewer 四处先执行 `win.Content = X` 又把 X 传给 `FluentDialog.SetContent` 重新挂入 Grid，导致 WPF 抛 `InvalidOperationException`——每次打开种子地图、世界地图、截图查看、迁移工具等窗口必崩。已移除四处预挂载（SetContent 自行承载），并新增第 47 节静态扫描（遍历全部 SetContent 调用点，检测 15 行内的重复挂载模式），回归 891 全绿。
+
 ## v0.16.18
 
 **离线账号纤细模型（slim）皮肤完整支持 —— 借鉴 PCL SE（PCL-Symbio-Edition）的本地 Yggdrasil 方案**

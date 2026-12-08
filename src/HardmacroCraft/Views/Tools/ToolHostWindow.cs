@@ -35,7 +35,7 @@ public static class ToolHostWindow
             Content = content,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
-        win.Content = scroll;
+        // v0.16.19：勿在 SetContent 前预挂 content（Win.Content 已设父级再入 Grid 会抛 InvalidOperationException）
         Services.FluentDialog.SetContent(win, scroll); // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭
         win.Show();
     }
