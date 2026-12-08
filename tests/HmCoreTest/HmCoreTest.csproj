@@ -35,6 +35,7 @@
 <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/ModrinthService.cs" Link="Services/ModrinthService.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/ModPresetStore.cs" Link="Services/ModPresetStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/SkinService.cs" Link="Services/SkinService.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/LocalYggdrasilService.cs" Link="Services/LocalYggdrasilService.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/SystemInfo.cs" Link="Services/SystemInfo.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/VersionKinds.cs" Link="Services/VersionKinds.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/VersionInfo.cs" Link="Services/VersionInfo.cs" />

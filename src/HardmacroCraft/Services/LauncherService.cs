@@ -835,7 +835,8 @@ public class LauncherService : IDisposable
     /// <summary>
     /// 启动游戏并返回进程包装（附输出事件）。
     /// authlibServer 不为空时，自动注入 authlib-injector（第三方验证站登录，PCL 同款）。
-    /// offlineSkinPath 不为空时（离线账号 + 自定义皮肤），安装完成后把皮肤写入 client jar
+    /// offlineSkinPath 不为空时（离线账号 + 自定义皮肤），优先走本地 Yggdrasil（v0.16.18，
+    /// slim 模型完整支持），失败回退 jar 默认贴图补丁
     /// 默认贴图（PCL 式离线皮肤）：必须在 InstallAsync 之后打补丁，否则会被文件校验重下洗掉。
     /// </summary>
     public async Task<CmlLib.Core.ProcessBuilder.ProcessWrapper> LaunchAsync(
@@ -844,7 +845,7 @@ public class LauncherService : IDisposable
         IProgress<CmlLib.Core.ByteProgress>? byteProgress,
         Action<string>? onLog, string? authlibServer = null, string? javaPathOverride = null,
         string? offlineSkinPath = null, string? quickServer = null, Action<int>? onStage = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? offlineSkinModel = null)
     {
         var option = new MLaunchOption
         {
@@ -1022,9 +1023,43 @@ public class LauncherService : IDisposable
             VerifyStamp.Write(AppSettings.Instance.GameRoot, versionName);
         }
 
-        // 离线皮肤（PCL 式）：安装完成后再打补丁 —— CmlLib 对 client jar 做 SHA1 校验，
-        // 补丁必须落在校验之后才不会被重新下载覆盖。失败只记日志，绝不阻断启动。
+        // 离线皮肤（v0.16.18，PCL SE 式）：本地 Yggdrasil 服务 + authlib-injector 注入 ——
+        // profile 的 textures.metadata.model 传达纤细/经典模型，游戏按对应骨架渲染；
+        // 服务启动或 jar 下载失败时回退 jar 默认贴图补丁（v0.16.13 方案，classic 布局）。
+        // 两路径都只在安装完成/校验之后进行，失败只记日志，绝不阻断启动。
+        LocalYggdrasilService? localYg = null;
         if (!string.IsNullOrWhiteSpace(offlineSkinPath) && File.Exists(offlineSkinPath))
+        {
+            try
+            {
+                var skinBytes = File.ReadAllBytes(offlineSkinPath);
+                if (SkinService.IsSkinPng(skinBytes))
+                {
+                    var uuidNoDash = (session.UUID ?? "").Replace("-", "");
+                    if (uuidNoDash.Length == 32)
+                    {
+                        localYg = LocalYggdrasilService.Start(session.Username, session.UUID,
+                            offlineSkinPath, offlineSkinModel);
+                        var jarYg = await Services.AuthlibService.EnsureAgentJarAsync(AppSettings.ConfigDir, Http, onLog);
+                        option.ExtraJvmArguments = new[] { new CmlLib.Core.ProcessBuilder.MArgument($"-javaagent:{jarYg}={localYg.ApiRoot}") };
+                        // 本地 Yggdrasil 方案参照 PCL SE 的实现思路（authlib-injector 白名单 127.0.0.1）
+                        onLog?.Invoke($"[皮肤] 已启用本地皮肤服务（模型 {offlineSkinModel ?? "classic"}，纤细模型完整支持）：{localYg.ApiRoot}");
+                    }
+                    else
+                    {
+                        onLog?.Invoke("[皮肤] 离线 UUID 缺失，回退 jar 贴图补丁注入。");
+                    }
+                }
+            }
+            catch (Exception yex)
+            {
+                onLog?.Invoke("[皮肤] 本地皮肤服务启动失败，回退 jar 贴图补丁：" + yex.Message);
+            }
+        }
+
+        // jar 默认贴图补丁（v0.16.13 回退路径；Yggdrasil 已生效时跳过）：CmlLib 对 client jar
+        // 做 SHA1 校验，补丁必须落在校验之后才不会被重新下载覆盖。
+        if (localYg == null && !string.IsNullOrWhiteSpace(offlineSkinPath) && File.Exists(offlineSkinPath))
         {
             try
             {
@@ -1098,6 +1133,12 @@ public class LauncherService : IDisposable
                 onLog?.Invoke($"[统计] 本次游玩 {TimeSpan.FromSeconds(secs):hh\\:mm\\:ss}，已累计：{PlayTimeStore.Format(PlayTimeStore.GetTotalSeconds(versionName))}");
             }
             catch { /* 统计失败不影响退出流程 */ }
+            try
+            {
+                localYg?.Dispose(); // v0.16.18：游戏退出即停本地皮肤服务，释放端口
+                onLog?.Invoke("[皮肤] 本地皮肤服务已关闭。");
+            }
+            catch { /* 服务停止失败不影响退出流程 */ }
             try
             {
                 var code = wrapper.Process?.HasExited == true ? wrapper.Process.ExitCode : -1;

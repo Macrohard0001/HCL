@@ -794,7 +794,8 @@ public partial class HomePage : Page
             if (offlineSkinPath != null)
                 Log("[皮肤] 已启用离线皮肤（仅本机单机可见；联机需皮肤站/模组）。");
             var process = await App.LauncherService.LaunchAsync(version, session, fileProgress, byteProgress,
-                line => Log(line), authlibServer, javaToUse, offlineSkinPath, quickServer, SetStageStep, launchCt);
+                line => Log(line), authlibServer, javaToUse, offlineSkinPath, quickServer, SetStageStep, launchCt,
+                acc.Type == "offline" ? acc.OfflineSkinModel : null);
             // fix6：记住本次快速进服地址（下次打开自动填充）
             if (quickServer != null && AppSettings.Instance.LastQuickServer != quickServer)
             {

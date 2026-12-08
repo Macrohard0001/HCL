@@ -440,6 +440,10 @@
     <sys:String x:Key="S.Acct.SkinSet">Skinned</sys:String>
     <sys:String x:Key="S.Acct.SkinChange">Change skin…</sys:String>
     <sys:String x:Key="S.Acct.SkinClear">Clear skin</sys:String>
+    <!-- v0.16.18: offline skin model (PCL SE style local Yggdrasil) -->
+    <sys:String x:Key="S.Acct.SkinModel">Skin model</sys:String>
+    <sys:String x:Key="S.Acct.SkinModelClassic">Classic (Steve, 4px arms)</sys:String>
+    <sys:String x:Key="S.Acct.SkinModelSlim">Slim (Alex, 3px arms)</sys:String>
     <sys:String x:Key="S.Acct.SkinInvalid">Invalid skin file: a 64×64 or 64×32 PNG is required.</sys:String>
 
     <!-- About -->
@@ -756,6 +760,16 @@
     <sys:String x:Key="S.Tool.Title">Tools</sys:String>
     <sys:String x:Key="S.Tool.Hint">Small locally-computed utilities; no world save access needed.</sys:String>
     <sys:String x:Key="S.Tool.SlimeTitle">Slime farm spot finder</sys:String>
+    <!-- v0.16.17: seed map (world explorer) entry, Y-layer, random seed -->
+    <sys:String x:Key="S.Tool.SeedMapTitle">Seed Map · World Explorer</sys:String>
+    <sys:String x:Key="S.Tool.SeedMapHint">Type a seed to preview biomes / structures / slime chunks offline (no save file, no game launch), with Y-layer switching and 5 MC versions.</sys:String>
+    <sys:String x:Key="S.Tool.SeedRandom">🎲 Random</sys:String>
+    <sys:String x:Key="S.Tool.SeedRandomTip">Generate a random 64-bit seed and render it immediately</sys:String>
+    <sys:String x:Key="S.Tool.YLayer">Y layer</sys:String>
+    <sys:String x:Key="S.Tool.YLayerTip">Biomes vary by height: cave layer shows dripstone/lush caves, surface shows the overworld</sys:String>
+    <sys:String x:Key="S.Tool.YSurface">Surface (64)</sys:String>
+    <sys:String x:Key="S.Tool.YCave">Cave (-40)</sys:String>
+    <sys:String x:Key="S.Tool.YDeep">Deep (0)</sys:String>
     <sys:String x:Key="S.Tool.SlimeHint">Enter your world seed (the number from /seed) to preview slime chunk distribution (green = slime chunk) and get a connected all-green center recommended for your farm. Chunks are checked with the vanilla algorithm — matches in-game spawning (Overworld, non-superflat).</sys:String>
     <sys:String x:Key="S.Tool.SeedPlaceholder">World seed (number from /seed)</sys:String>
     <sys:String x:Key="S.Tool.RangePlaceholder">Radius (chunks, ≤64)</sys:String>
@@ -921,7 +935,16 @@
     <sys:String x:Key="S.Tool.BackupRestore">Restore from backup</sys:String>
     <!-- v0.16.8: world save management -->
     <sys:String x:Key="S.Tool.WorldsTitle">World Save Manager</sys:String>
-    <sys:String x:Key="S.Tool.WorldsHint">Scans shared saves and isolated per-version worlds: parses level.dat for world name / seed / game mode / last played; backup to zip, restore from zip, delete into a trash folder (no hard delete).</sys:String>
+    <sys:String x:Key="S.Tool.WorldsHint">Scans shared saves and isolated per-version worlds: parses level.dat for world name / seed / game mode / last played; backup to zip, restore from zip, delete into a trash folder (no hard delete); since v0.16.17 edit level.dat directly (difficulty / mode / game rules, auto backup).</sys:String>
+    <!-- v0.16.17: level.dat quick edit -->
+    <sys:String x:Key="S.Tool.WorldsEditTitle">level.dat quick edit (auto-backup as level.dat.bak-HCL before saving; leave the world in game first)</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditDifficulty">Difficulty</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditMode">Mode</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditKeepInv">Keep inventory (keepInventory)</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditDaylight">Lock daytime (doDaylightCycle)</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditWeather">Lock weather (doWeatherCycle)</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditMobGriefing">Mob griefing (mobGriefing)</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditSave">Save changes</sys:String>
     <sys:String x:Key="S.Tool.WorldsRefresh">Refresh</sys:String>
     <sys:String x:Key="S.Tool.WorldsBackup">Backup selected</sys:String>
     <sys:String x:Key="S.Tool.WorldsRestore">Restore from zip</sys:String>

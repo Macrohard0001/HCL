@@ -48,10 +48,61 @@ public partial class WorldsTool : UserControl
             w.LastPlayed?.ToString("yyyy-MM-dd HH:mm") ?? "-",
             w.VersionName.Length > 0 ? w.VersionName : "-",
             w.Dir);
+        LoadEditPanel(w);
+    }
+
+    /// <summary>v0.16.17：读 level.dat 填编辑区；解析失败（损坏/权限）则收起编辑区不阻塞查看。</summary>
+    private void LoadEditPanel(WorldsService.WorldInfo w)
+    {
+        try
+        {
+            _editData = WorldsService.LoadLevelDatData(w.Dir);
+            CmbEditDiff.SelectedIndex = Math.Clamp(WorldsService.GetNumericField(_editData, "Difficulty", 2), 0, 3);
+            CmbEditMode.SelectedIndex = Math.Clamp(WorldsService.GetNumericField(_editData, "GameType", 0), 0, 3);
+            CkKeepInventory.IsChecked = WorldsService.GetRule(_editData, "keepInventory", "false") == "true";
+            CkDaylight.IsChecked = WorldsService.GetRule(_editData, "doDaylightCycle", "true") == "true";
+            CkWeather.IsChecked = WorldsService.GetRule(_editData, "doWeatherCycle", "true") == "true";
+            CkMobGriefing.IsChecked = WorldsService.GetRule(_editData, "mobGriefing", "true") == "true";
+            TxtEditHint.Text = "";
+            EditPanel.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            EditPanel.Visibility = Visibility.Collapsed;
+            TxtWorldsStatus.Text = "level.dat 读取失败（编辑区不可用）：" + ex.Message;
+        }
+    }
+
+    private async void BtnWorldsSave_Click(object sender, RoutedEventArgs e)
+    {
+        if (Selected is not { } w || _editData == null) { TxtWorldsStatus.Text = "请先选择存档。"; return; }
+        try
+        {
+            BtnWorldsSave.IsEnabled = false;
+            WorldsService.SetNumericField(_editData, "Difficulty", CmbEditDiff.SelectedIndex);
+            WorldsService.SetNumericField(_editData, "GameType", CmbEditMode.SelectedIndex);
+            WorldsService.SetRule(_editData, "keepInventory", CkKeepInventory.IsChecked == true ? "true" : "false");
+            WorldsService.SetRule(_editData, "doDaylightCycle", CkDaylight.IsChecked == true ? "true" : "false");
+            WorldsService.SetRule(_editData, "doWeatherCycle", CkWeather.IsChecked == true ? "true" : "false");
+            WorldsService.SetRule(_editData, "mobGriefing", CkMobGriefing.IsChecked == true ? "true" : "false");
+            var data = _editData;
+            await Task.Run(() => WorldsService.SaveLevelDat(w.Dir, data));
+            TxtWorldsStatus.Text = "✓ level.dat 已保存（原文件备份为 level.dat.bak-HCL）。游戏内若开着该世界请重启生效。";
+            TxtEditHint.Text = "✓ 已保存";
+            UpdateInfo();
+        }
+        catch (Exception ex)
+        {
+            TxtWorldsStatus.Text = "保存失败：" + ex.Message;
+        }
+        finally { BtnWorldsSave.IsEnabled = true; }
     }
 
     private WorldsService.WorldInfo? Selected =>
         CmbWorlds.SelectedItem as WorldsService.WorldInfo;
+
+    // v0.16.17：level.dat 快速编辑 —— 选中存档后读出当前值填入编辑区，保存时写回
+    private NbtTag? _editData;
 
     private async void BtnWorldsBackup_Click(object sender, RoutedEventArgs e)
     {

@@ -114,6 +114,95 @@ public static class WorldsService
             last);
     }
 
+    // ─────────────────────── v0.16.17：level.dat 快速编辑 ───────────────────────
+
+    /// <summary>读出 Data compound 供编辑器取初值；解析失败抛异常（UI 显示）。</summary>
+    public static NbtTag LoadLevelDatData(string dir)
+    {
+        var raw = File.ReadAllBytes(Path.Combine(dir, "level.dat"));
+        byte[] nbt;
+        try
+        {
+            using var ms = new MemoryStream();
+            using (var gz = new GZipStream(new MemoryStream(raw), CompressionMode.Decompress))
+                gz.CopyTo(ms);
+            nbt = ms.ToArray();
+        }
+        catch { nbt = raw; }
+        var root = Nbt.Parse(nbt) ?? throw new InvalidDataException("level.dat NBT 解析失败");
+        return root.Child("Data") ?? throw new InvalidDataException("level.dat 缺少 Data 节点");
+    }
+
+    /// <summary>把编辑后的 Data 写回 level.dat：gzip 压缩 + 原子替换；写前自动备份 level.dat.bak-HCL。</summary>
+    public static void SaveLevelDat(string dir, NbtTag data)
+    {
+        var path = Path.Combine(dir, "level.dat");
+        // 重建根（Data 外层可能还有嵌套 —— level.dat 根 compound 只含 Data，直接包回）
+        var root = NbtTag.NewCompound("");
+        root.Children.Add(data);
+        var nbt = Nbt.Write(root);
+        File.Copy(path, path + ".bak-HCL", overwrite: true);
+        var tmp = path + ".tmp-HCL";
+        using (var fs = File.Create(tmp))
+        using (var gz = new GZipStream(fs, CompressionLevel.Optimal))
+            gz.Write(nbt, 0, nbt.Length);
+        File.Move(tmp, path, overwrite: true);
+        BootLogger.Info($"level.dat 已保存：{dir}（备份 level.dat.bak-HCL）");
+    }
+
+    /// <summary>GameRules 子 compound 读写：取字符串规则（缺省返回 fallback），写时保持/新建 String 标签。</summary>
+    public static string GetRule(NbtTag data, string rule, string fallback)
+    {
+        var v = data.Child("GameRules")?.Child(rule);
+        return v is { Type: NbtType.String } && v.Str.Length > 0 ? v.Str : fallback;
+    }
+
+    public static void SetRule(NbtTag data, string rule, string value)
+    {
+        var rules = data.Child("GameRules");
+        if (rules == null)
+        {
+            rules = NbtTag.NewCompound("GameRules");
+            data.Children.Add(rules);
+        }
+        var tag = rules.Child(rule);
+        if (tag is { Type: NbtType.String }) tag.Str = value;
+        else if (tag != null) tag.Str = value; // 非字符串规则罕见，覆盖为字符串同 MC 命令语义
+        else rules.Children.Add(NbtTag.NewString(rule, value));
+    }
+
+    /// <summary>难度 / 模式写回：保持原 tag 类型（老存档 Byte、1.13+ Int），无该字段则按 Int 新建。</summary>
+    public static void SetNumericField(NbtTag data, string name, int value)
+    {
+        var tag = data.Child(name);
+        if (tag == null)
+        {
+            data.Children.Add(new NbtTag { Type = NbtType.Int, Name = name, I = value });
+            return;
+        }
+        switch (tag.Type)
+        {
+            case NbtType.Byte: tag.B = (byte)value; break;
+            case NbtType.Short: tag.S = (short)value; break;
+            case NbtType.Int: tag.I = value; break;
+            case NbtType.Long: tag.L = value; break;
+            default: throw new InvalidDataException($"字段 {name} 类型 {tag.Type} 不支持写数值");
+        }
+    }
+
+    public static int GetNumericField(NbtTag data, string name, int fallback)
+    {
+        var t = data.Child(name);
+        return t?.Type switch
+        {
+            NbtType.Byte => t.B,
+            NbtType.Short => t.S,
+            NbtType.Int => t.I,
+            NbtType.Long => unchecked((int)t.L),
+            _ => fallback,
+        };
+    }
+
     /// <summary>备份单个世界为 zip（含世界文件夹名作为顶层目录），存到下载目录。</summary>
     public static string BackupWorld(string dir)
     {

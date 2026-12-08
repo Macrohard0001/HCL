@@ -234,6 +234,34 @@ public static class AccountManager
         menu.Items.Add(miChange);
         if (!string.IsNullOrWhiteSpace(acc.SkinPath) && File.Exists(acc.SkinPath))
         {
+            // v0.16.18（PCL SE 式）：皮肤模型选择 —— 经典（4px 臂）/ 纤细（3px 臂）；
+            // 本地 Yggdrasil 路径据此在 profile 的 textures.metadata.model 下发
+            var miModel = new MenuItem
+            {
+                Header = App.Current.TryFindResource("S.Acct.SkinModel") as string ?? "皮肤模型",
+                IsCheckable = false,
+            };
+            foreach (var (key, fallback, value) in new[]
+                     {
+                         ("S.Acct.SkinModelClassic", "经典（Steve）", "classic"),
+                         ("S.Acct.SkinModelSlim", "纤细（Alex）", "slim"),
+                     })
+            {
+                var label = App.Current.TryFindResource(key) as string ?? fallback;
+                var mi = new MenuItem
+                {
+                    // ✓ 前缀标记当前模型（MenuItem 勾选态样式随主题浮动，文本前缀最稳）
+                    Header = acc.OfflineSkinModel == value ? "✓ " + label : label,
+                };
+                mi.Click += (_, _) =>
+                {
+                    acc.OfflineSkinModel = value;
+                    AccountStore.Instance.Upsert(acc);
+                    onChanged();
+                };
+                miModel.Items.Add(mi);
+            }
+            menu.Items.Add(miModel);
             var skinFile = acc.SkinPath;
             var miClear = new MenuItem
             {

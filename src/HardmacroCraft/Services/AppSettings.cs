@@ -379,8 +379,12 @@ public class StoredAccount
     /// 它兜底启动，避免一次网络抖动 / Azure Client ID 丢失就永远无法进游戏（v0.1.3 修复）。</summary>
     public string AccessToken { get; set; } = "";
     /// <summary>离线账号：自定义皮肤 PNG 的本机路径（PCL 式离线皮肤，复制存于 config/skins/）。
-    /// 启动时注入游戏 jar 的默认皮肤贴图，仅本机单机可见（离线模式没有服务端身份，无法同步他人）。</summary>
+    /// 启动时优先经本地 Yggdrasil 服务注入（v0.16.18，支持纤细模型），回退 jar 默认贴图补丁，
+    /// 仅本机单机可见（离线模式没有服务端身份，无法同步他人）。</summary>
     public string SkinPath { get; set; } = "";
+    /// <summary>离线皮肤模型类型："classic"（默认 4px 臂）/"slim"（纤细 3px 臂）。
+    /// 本地 Yggdrasil 路径据此在 profile 的 textures.metadata.model 下发，游戏按对应骨架渲染。</summary>
+    public string OfflineSkinModel { get; set; } = "classic";
 }
 
 /// <summary>v0.1.12 多角色直切：Yggdrasil 角色档案（availableProfile 的持久化形态）。</summary>

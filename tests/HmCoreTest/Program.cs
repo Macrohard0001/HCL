@@ -2751,7 +2751,8 @@ try
     var toolsXaml = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Views", "ToolsPage.xaml")));
     Check("v0.15.10：工具页注册 + 双壳导航 + 词条",
         File.Exists(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Views", "ToolsPage.xaml.cs")))
-        && toolsXaml.Contains("SlimeTitle")
+        && toolsXaml.Contains("SeedMapTitle")
+        && File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SeedMapTool.xaml"))).Contains("SlimeMode")
         && File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "MainWindow.xaml"))).Contains("ToolsPage")
         && File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "MetroMainWindow.xaml"))).Contains("ToolsPage")
         && File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.zh-CN.xaml")))
@@ -4281,7 +4282,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.16.16", csproj43.Contains("<Version>0.16.16</Version>"));
+    Check("版本号升至 0.16.18", csproj43.Contains("<Version>0.16.18</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4319,6 +4320,108 @@ try
     }
 }
 catch (Exception ex) { Check("第 44 节 v0.16.14（世界探索器 cubiomes 引擎）", false, ex.Message); }
+
+// ==================== 第 45 节 v0.16.17：level.dat 快速编辑（NBT roundtrip） ====================
+try
+{
+    // 构造模拟 level.dat：Data { LevelName, GameType(Int), Difficulty(Byte,老存档), GameRules{keepInventory} , SpawnX(Long 保留字段) }
+    var data = NbtTag.NewCompound("Data");
+    data.Children.Add(NbtTag.NewString("LevelName", "测试世界"));
+    data.Children.Add(new NbtTag { Type = NbtType.Int, Name = "GameType", I = 0 });
+    data.Children.Add(new NbtTag { Type = NbtType.Byte, Name = "Difficulty", B = 1 });
+    var rules = NbtTag.NewCompound("GameRules");
+    rules.Children.Add(NbtTag.NewString("keepInventory", "false"));
+    data.Children.Add(rules);
+    data.Children.Add(new NbtTag { Type = NbtType.Long, Name = "SpawnX", L = 123456L });
+
+    // ① 数值写回保持原类型：Difficulty 是 Byte 老存档 → 写 3 仍为 Byte
+    WorldsService.SetNumericField(data, "Difficulty", 3);
+    WorldsService.SetNumericField(data, "GameType", 1);
+    Check("45.1 难度写回保持 Byte 类型（老存档兼容）",
+        data.Child("Difficulty")!.Type == NbtType.Byte && data.Child("Difficulty")!.B == 3);
+    Check("45.2 GameType 写回 Int=1（创造）",
+        data.Child("GameType")!.Type == NbtType.Int && data.Child("GameType")!.I == 1);
+
+    // ② 规则读写：已有规则翻转 + 新规则新建
+    WorldsService.SetRule(data, "keepInventory", "true");
+    WorldsService.SetRule(data, "doDaylightCycle", "false");
+    Check("45.3 规则翻转 keepInventory=true 且新规则 doDaylightCycle=false",
+        WorldsService.GetRule(data, "keepInventory", "false") == "true"
+        && WorldsService.GetRule(data, "doDaylightCycle", "true") == "false");
+    Check("45.4 缺省规则取 fallback（mobGriefing）", WorldsService.GetRule(data, "mobGriefing", "true") == "true");
+
+    // ⑤ 全量 roundtrip：Write → Parse 后编辑字段与其他字段（SpawnX Long 保留）均无损
+    var root = NbtTag.NewCompound("");
+    root.Children.Add(data);
+    var round = Nbt.Parse(Nbt.Write(root))!.Child("Data")!;
+    Check("45.5 NBT 全量 roundtrip 无损（SpawnX=123456 保留）",
+        round.Child("SpawnX")!.L == 123456L && round.Child("LevelName")!.Str == "测试世界");
+    Check("45.6 roundtrip 后编辑字段值正确（Difficulty=3 / keepInventory=true）",
+        WorldsService.GetNumericField(round, "Difficulty", 0) == 3
+        && WorldsService.GetRule(round, "keepInventory", "false") == "true");
+}
+catch (Exception ex) { Check("第 45 节 v0.16.17（level.dat 快速编辑）", false, ex.Message); }
+
+// ==================== 第 46 节 v0.16.18：本地 Yggdrasil（PCL SE 式离线换肤，slim 支持） ====================
+// 皮肤 PNG 用第 43 节既有的 MakeSkinPng(64, 64) 生成（零依赖手写编码器）。
+try
+{
+    // 造一个最小 64×64 皮肤 PNG（RGBA 无压缩行头手写会繁琐 —— 用 8 字节头 + 空体不可行，
+    // 直接借 AvatarPipeline 已验证的 PNG 编码？测试里走 IsSkinPng 校验失败即跳过内容真实性，
+    // 此处构造合法 PNG 由 SkinService.IsSkinPng 判定 —— 用 64×64 全透明 PNG 最小字节串太长，
+    // 因此先写临时文件由内置编码器生成：
+    var pngPath = Path.Combine(Path.GetTempPath(), "hcl-test-skin.png");
+    var pngBytes = MakeSkinPng(64, 64);
+    File.WriteAllBytes(pngPath, pngBytes);
+
+    var uuid = AuthService.OfflineUuid("TestPlayer");
+    using var svc = LocalYggdrasilService.Start("TestPlayer", uuid, pngPath, "slim");
+    Check("46.1 本地 Yggdrasil 服务启动（127.0.0.1 随机端口）", svc.ApiRoot.StartsWith("http://127.0.0.1:"));
+
+    using var http = new HttpClient { BaseAddress = new Uri(svc.ApiRoot) };
+
+    // ② meta：skinDomains 必须放行 127.0.0.1（authlib-injector 白名单校验）
+    // 注意：BaseAddress + 前导斜杠相对路径会丢弃 /yggdrasil 前缀，因此统一用绝对 URL。
+    var meta = await http.GetStringAsync(svc.ApiRoot + "/");
+    Check("46.2 meta.skinDomains 放行 127.0.0.1", meta.Contains("127.0.0.1"));
+
+    // ③ profile：textures payload 解出 base64 → SKIN url + model=slim
+    var uuidNoDash = uuid.Replace("-", "");
+    var profileJson = await http.GetStringAsync($"{svc.ApiRoot}/api/profiles/{uuidNoDash}");
+    using (var doc = System.Text.Json.JsonDocument.Parse(profileJson))
+    {
+        var p0 = doc.RootElement[0];
+        Check("46.3 profile id/name 正确",
+            p0.GetProperty("id").GetString() == uuidNoDash
+            && p0.GetProperty("name").GetString() == "TestPlayer");
+        var texValue = p0.GetProperty("properties")[0].GetProperty("value").GetString();
+        var payload = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(texValue!));
+        using (var pd = System.Text.Json.JsonDocument.Parse(payload))
+        {
+            var skin = pd.RootElement.GetProperty("textures").GetProperty("SKIN");
+            var model = skin.GetProperty("metadata").GetProperty("model").GetString();
+            var url = skin.GetProperty("url").GetString();
+            Check("46.4 textures payload：model=slim 且 url 指向本地", model == "slim"
+                && url != null && url.StartsWith("http://127.0.0.1:"));
+            // ④ 贴图端点：返回 PNG 字节（截取 URL path 请求）
+            var png = await http.GetByteArrayAsync(new Uri(url!));
+            Check("46.5 贴图端点返回与源皮肤一致的字节", png.SequenceEqual(pngBytes));
+        }
+    }
+
+    // ⑥ 未知路径 404
+    try
+    {
+        await http.GetStringAsync(svc.ApiRoot + "/no-such-endpoint");
+        Check("46.6 未知路径返回 404", false);
+    }
+    catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+    {
+        Check("46.6 未知路径返回 404", true);
+    }
+    File.Delete(pngPath);
+}
+catch (Exception ex) { Check("第 46 节 v0.16.18（本地 Yggdrasil 离线换肤）", false, ex.Message); }
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");

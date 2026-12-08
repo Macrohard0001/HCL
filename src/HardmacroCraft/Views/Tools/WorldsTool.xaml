@@ -27,6 +27,50 @@
         </WrapPanel>
         <TextBlock x:Name="TxtWorldsInfo" Style="{StaticResource HmHint}" Margin="0,8,0,0"
                    TextWrapping="Wrap" FontFamily="Consolas, Cascadia Mono, monospace" />
+        <!-- v0.16.17：level.dat 快速编辑（难度 / 模式 / 游戏规则），保存前自动备份 level.dat.bak-HCL -->
+        <Border x:Name="EditPanel" Style="{StaticResource HmCard}" Margin="0,10,0,0"
+                Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource S.Tool.WorldsEditTitle}" Style="{StaticResource HmHint}"
+                           TextWrapping="Wrap" FontWeight="Medium" Margin="0,0,0,8" />
+                <WrapPanel>
+                    <TextBlock Text="{DynamicResource S.Tool.WorldsEditDifficulty}" VerticalAlignment="Center"
+                               Margin="0,0,8,6" />
+                    <ComboBox x:Name="CmbEditDiff" MinWidth="110" MinHeight="30" Margin="0,0,20,6" SelectedIndex="2">
+                        <ComboBoxItem Content="{DynamicResource S.Tool.WorldsDiff.peaceful}" Tag="0" />
+                        <ComboBoxItem Content="{DynamicResource S.Tool.WorldsDiff.easy}" Tag="1" />
+                        <ComboBoxItem Content="{DynamicResource S.Tool.WorldsDiff.normal}" Tag="2" IsSelected="True" />
+                        <ComboBoxItem Content="{DynamicResource S.Tool.WorldsDiff.hard}" Tag="3" />
+                    </ComboBox>
+                    <TextBlock Text="{DynamicResource S.Tool.WorldsEditMode}" VerticalAlignment="Center"
+                               Margin="0,0,8,6" />
+                    <ComboBox x:Name="CmbEditMode" MinWidth="110" MinHeight="30" Margin="0,0,20,6" SelectedIndex="0">
+                        <ComboBoxItem Content="{DynamicResource S.Tool.WorldsMode.survival}" Tag="0" IsSelected="True" />
+                        <ComboBoxItem Content="{DynamicResource S.Tool.WorldsMode.creative}" Tag="1" />
+                        <ComboBoxItem Content="{DynamicResource S.Tool.WorldsMode.adventure}" Tag="2" />
+                        <ComboBoxItem Content="{DynamicResource S.Tool.WorldsMode.spectator}" Tag="3" />
+                    </ComboBox>
+                </WrapPanel>
+                <WrapPanel Margin="0,2,0,6">
+                    <CheckBox x:Name="CkKeepInventory" Content="{DynamicResource S.Tool.WorldsEditKeepInv}"
+                              Margin="0,0,18,4" />
+                    <CheckBox x:Name="CkDaylight" Content="{DynamicResource S.Tool.WorldsEditDaylight}"
+                              Margin="0,0,18,4" />
+                    <CheckBox x:Name="CkWeather" Content="{DynamicResource S.Tool.WorldsEditWeather}"
+                              Margin="0,0,18,4" />
+                    <CheckBox x:Name="CkMobGriefing" Content="{DynamicResource S.Tool.WorldsEditMobGriefing}"
+                              Margin="0,0,0,4" />
+                </WrapPanel>
+                <StackPanel Orientation="Horizontal">
+                    <ui:Button x:Name="BtnWorldsSave" MinHeight="30" MinWidth="110" Appearance="Primary"
+                               Margin="0,0,10,0"
+                               Content="{DynamicResource S.Tool.WorldsEditSave}" Click="BtnWorldsSave_Click" />
+                    <TextBlock x:Name="TxtEditHint" Style="{StaticResource HmHint}" VerticalAlignment="Center"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
         <TextBlock x:Name="TxtWorldsStatus" Style="{StaticResource HmHint}" Margin="0,8,0,0"
                    TextWrapping="Wrap" />
     </StackPanel>

@@ -33,23 +33,38 @@ public partial class SeedMapTool : UserControl
     private int _biomeRadiusBlocks;   // 网格半径（方块坐标）
     private int[]? _biomeGrid;        // scale=4 生物群系网格（供光标零成本查询）
     private int _biomeHalf;           // biome 网格半径
+    private int _biomeY;              // 当前 Y 层（v0.16.17：地表/洞穴/深处）
 
     public SeedMapTool()
     {
         InitializeComponent();
     }
 
-    /// <summary>v0.16.14：算法图层模式切换（史莱姆区块 / 生物群系地图），版本下拉仅生物群系模式可见。</summary>
+    /// <summary>世界探索器模式切换：生物群系显示版本 + Y 层选择，史莱姆隐藏；图例随之切换。</summary>
     private void Mode_Changed(object sender, RoutedEventArgs e)
     {
-        if (CbVersion is null) return; // XAML 初始化期间触发
+        if (TxtLegend is null) return; // XAML 初始化期间触发
         _biomeMode = RbBiome.IsChecked == true;
         CbVersion.Visibility = _biomeMode ? Visibility.Visible : Visibility.Collapsed;
+        CbYLayer.Visibility = _biomeMode ? Visibility.Visible : Visibility.Collapsed;
+        TxtLegend.Text = (string?)(_biomeMode
+            ? TryFindResource("S.Tool.BiomeLegend")
+            : TryFindResource("S.Tool.SeedLegend")) ?? "";
         TxtSeedPos.Text = "";
         if (SeedMapHost.Visibility == Visibility.Visible)
             TxtStatus.Text = _biomeMode
                 ? (string?)TryFindResource("S.Tool.BiomeLegend") ?? ""
                 : (string?)TryFindResource("S.Tool.SeedLegend") ?? "";
+    }
+
+    /// <summary>v0.16.17：随机种子（64 位随机，含负数 —— 与 MC /seed 同空间），填入并直接生成。</summary>
+    private void BtnRandom_Click(object sender, RoutedEventArgs e)
+    {
+        var buf = new byte[8];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(buf);
+        var seed = BitConverter.ToInt64(buf, 0);
+        TxtSeed.Text = seed.ToString(NumberFormatInfo.InvariantInfo);
+        BtnGenerate_Click(sender, e);
     }
 
     private void BtnGenerate_Click(object sender, RoutedEventArgs e)
@@ -154,13 +169,15 @@ public partial class SeedMapTool : UserControl
                 return;
             }
 
-            // 区块半径 → biome 坐标半径（16 块 / 4 = 4 biome 每区块）
+            // 区块半径 → biome 坐标半径（16 块 / 4 = 4 biome 每区块）；Y 层：地表/洞穴/深处
             var biomeHalf = radiusChunk * 4;                     // biome 网格半径
             var w = biomeHalf * 2;
+            var yLayer = int.TryParse((CbYLayer.SelectedItem as ComboBoxItem)?.Tag as string, out var yl) ? yl : 64;
             _biomeRadiusBlocks = radiusChunk * 16;               // 方块半径
-            var grid = engine.GenBiomeGrid(4, -biomeHalf, 64, -biomeHalf, w, w);
+            var grid = engine.GenBiomeGrid(4, -biomeHalf, yLayer, -biomeHalf, w, w);
             _biomeGrid = grid;
             _biomeHalf = biomeHalf;
+            _biomeY = yLayer;
             _biomeRadiusBlocks = radiusChunk * 16;               // 方块半径
 
             // 位图：1 biome = BiomePx 像素

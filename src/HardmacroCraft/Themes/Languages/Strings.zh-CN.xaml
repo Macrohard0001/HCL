@@ -440,6 +440,10 @@
     <sys:String x:Key="S.Acct.SkinSet">已设皮肤</sys:String>
     <sys:String x:Key="S.Acct.SkinChange">更换皮肤…</sys:String>
     <sys:String x:Key="S.Acct.SkinClear">清除皮肤</sys:String>
+    <!-- v0.16.18：离线皮肤模型（PCL SE 式本地 Yggdrasil） -->
+    <sys:String x:Key="S.Acct.SkinModel">皮肤模型</sys:String>
+    <sys:String x:Key="S.Acct.SkinModelClassic">经典（Steve，4px 手臂）</sys:String>
+    <sys:String x:Key="S.Acct.SkinModelSlim">纤细（Alex，3px 手臂）</sys:String>
     <sys:String x:Key="S.Acct.SkinInvalid">皮肤文件无效：需要 64×64 或 64×32 的 PNG 图片。</sys:String>
 
     <!-- 关于 -->
@@ -756,6 +760,16 @@
     <sys:String x:Key="S.Tool.Title">工具</sys:String>
     <sys:String x:Key="S.Tool.Hint">纯本地计算的小工具，不需要读取你的世界存档。</sys:String>
     <sys:String x:Key="S.Tool.SlimeTitle">史莱姆挂机点查询</sys:String>
+    <!-- v0.16.17：种子地图（世界探索器）入口与 Y 层 / 随机种子 -->
+    <sys:String x:Key="S.Tool.SeedMapTitle">种子地图 · 世界探索器</sys:String>
+    <sys:String x:Key="S.Tool.SeedMapHint">输入种子即可离线预览生物群系 / 结构 / 史莱姆区块（无需存档，无需启动游戏），支持 Y 层切换与 5 个 MC 版本。</sys:String>
+    <sys:String x:Key="S.Tool.SeedRandom">🎲 随机</sys:String>
+    <sys:String x:Key="S.Tool.SeedRandomTip">生成一个随机 64 位种子并立即渲染</sys:String>
+    <sys:String x:Key="S.Tool.YLayer">Y 层</sys:String>
+    <sys:String x:Key="S.Tool.YLayerTip">生物群系随高度变化：洞穴层看溶洞群系，地表看主世界</sys:String>
+    <sys:String x:Key="S.Tool.YSurface">地表 (64)</sys:String>
+    <sys:String x:Key="S.Tool.YCave">洞穴 (-40)</sys:String>
+    <sys:String x:Key="S.Tool.YDeep">深处 (0)</sys:String>
     <sys:String x:Key="S.Tool.SlimeHint">输入世界种子（游戏内 /seed 输出的数字），整片预览史莱姆区块分布（绿=史莱姆区块），并推荐连片全绿的中心作挂机塔位置。史莱姆区块按原版算法判定，与游戏内实际生成一致（主世界、非超平坦）。</sys:String>
     <sys:String x:Key="S.Tool.SeedPlaceholder">世界种子（/seed 输出的数字）</sys:String>
     <sys:String x:Key="S.Tool.RangePlaceholder">半径（区块，≤64）</sys:String>
@@ -921,7 +935,16 @@
     <sys:String x:Key="S.Tool.BackupRestore">从备份恢复</sys:String>
     <!-- v0.16.8：世界存档管理 -->
     <sys:String x:Key="S.Tool.WorldsTitle">世界存档管理</sys:String>
-    <sys:String x:Key="S.Tool.WorldsHint">扫描共享 saves 与隔离版本的世界：解析 level.dat 显示世界名 / 种子 / 模式 / 最后游玩时间；支持备份为 zip、从 zip 恢复、删除进回收站目录（不直接物理删除）。</sys:String>
+    <sys:String x:Key="S.Tool.WorldsHint">扫描共享 saves 与隔离版本的世界：解析 level.dat 显示世界名 / 种子 / 模式 / 最后游玩时间；支持备份为 zip、从 zip 恢复、删除进回收站目录（不直接物理删除）；v0.16.17 支持直接编辑 level.dat（难度 / 模式 / 游戏规则，自动备份）。</sys:String>
+    <!-- v0.16.17：level.dat 快速编辑 -->
+    <sys:String x:Key="S.Tool.WorldsEditTitle">level.dat 快速编辑（保存前自动备份 level.dat.bak-HCL；游戏中请先退出世界再保存）</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditDifficulty">难度</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditMode">模式</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditKeepInv">死亡不掉落 keepInventory</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditDaylight">锁定白天 doDaylightCycle</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditWeather">锁定天气 doWeatherCycle</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditMobGriefing">生物破坏方块 mobGriefing</sys:String>
+    <sys:String x:Key="S.Tool.WorldsEditSave">保存修改</sys:String>
     <sys:String x:Key="S.Tool.WorldsRefresh">刷新</sys:String>
     <sys:String x:Key="S.Tool.WorldsBackup">备份所选</sys:String>
     <sys:String x:Key="S.Tool.WorldsRestore">从 zip 恢复</sys:String>

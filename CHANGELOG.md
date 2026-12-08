@@ -2,6 +2,62 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
+## v0.16.18
+
+**离线账号纤细模型（slim）皮肤完整支持 —— 借鉴 PCL SE（PCL-Symbio-Edition）的本地 Yggdrasil 方案**
+
+### 背景
+
+PCL SE（PCL 启动器社区魔改版）的一大亮点是离线/离线验证账号也能用任意模型（Alex 纤细 3px 臂）皮肤。HCL 原方案是 jar 补丁注入默认皮肤，受 steve（classic）骨架限制，slim 皮肤会显示为粗臂错位。本轮落地 PCL SE 同款正解：**本地 Yggdrasil 服务 + authlib-injector**。
+
+### 新增
+
+- **本地 Yggdrasil 皮肤服务**（`LocalYggdrasilService`）：启动时在 `127.0.0.1` 随机端口起 HttpListener，实现 authlib-injector 协议所需的 `/yggdrasil`（meta，skinDomains 放行 127.0.0.1/localhost）、`/yggdrasil/api/profiles/{uuid}`（profile + base64 textures payload，含 `metadata.model`）与 `/textures/{token}`（贴图字节）端点。
+- **slim 模型选择**：账号管理器皮肤菜单新增「皮肤模型」子菜单（经典 classic / 纤细 slim），按账号持久化（`OfflineSkinModel`）。
+- **启动链路**：离线账号启动时优先注入本地 Yggdrasil 服务（`-javaagent:{authlib-injector.jar}={apiRoot}`），服务不可用或无 UUID 时自动回退原 jar 补丁方案。
+
+### 对照说明
+
+PCL SE 其余特性（离线换肤 jar 补丁、Mod 禁用、启动日志诊断、Modrinth、第三方皮肤站、基岩版工具等）HCL 此前版本均已覆盖，本轮补齐 slim 模型为最后一个缺口。
+
+## v0.16.17
+
+**工具页可用性大巡检：种子地图对齐 wkd.gg 体验 + level.dat 快速编辑 + 入口与 hover 全面优化**
+
+### 种子地图 · 世界探索器（对齐 wkd.gg：输入种子即可看，无需存档）
+
+- **生物群系模式设为默认**：此前默认史莱姆、入口卡片也叫"史莱姆挂机点查询"，生物群系
+  地图被埋没 —— 现在打开即"输种子 → 看地图"（v0.16.14 功能本就无需存档，入口与默认
+  模式误导了用户）。
+- **Y 层切换**（cubiomes 3D biomes）：地表 (64) / 洞穴 (-40) / 深处 (0) —— 洞穴层可看
+  溶洞/繁茂洞穴群系分布（wkd.gg 同款能力）。
+- **🎲 随机种子**：一键随机 64 位种子并立即渲染。
+- **入口卡片改名**："种子地图 · 世界探索器"，说明对齐新能力（5 版本 / Y 层 / 结构标记）。
+- 画布高度 460 → 520。
+
+### 世界存档：level.dat 快速编辑（用户点名"存档编辑"）
+
+- 新增编辑区（选中存档即出）：**难度**（和平/简单/普通/困难）、**游戏模式**（生存/创造/
+  冒险/旁观）、**游戏规则**：keepInventory（死亡不掉落）/ doDaylightCycle（锁定白天）/
+  doWeatherCycle（锁定天气）/ mobGriefing（生物破坏方块）。
+- **工程细节**：复用自研 NBT 全量解析/写回（零依赖 roundtrip 无损）；写回**保持原 tag
+  类型**（老存档 Difficulty 是 Byte、1.13+ 是 Int，兼容两者）；写前自动备份
+  level.dat.bak-HCL；gzip 压缩 + 原子替换（.tmp → Move overwrite）。
+- 入口说明同步更新。
+
+### 工具页 UI / 交互巡检
+
+- **13 张入口卡片全部换 HmCardAction**（此前是不带悬停反馈的 HmCard）—— 鼠标悬停背景
+  微亮 + 可点击语义（微软式），主题（Metro/Fluent）各自适配。
+- 入口齐全性核对：13 工具覆盖种子地图 / 世界地图 / 速通 / 服务器 / 截图 / 备份 / 迁移 /
+  Horizon / 基岩 / 医生 / 世界存档 / 日志 / 回收站，Mod 类入口归 Mod 页 —— 无缺漏。
+
+### 质量
+
+- 回归 **884 全绿**（+6：难度写回保持 Byte 类型 / GameType Int / 规则翻转与新建 /
+  缺省 fallback / NBT 全量 roundtrip 无损（SpawnX 保留）/ roundtrip 后编辑字段正确）。
+- 主工程 0 错误；中英文资源同步。
+
 ## v0.16.16
 
 **修复：大量子窗口没有关闭按钮 + UI/交互巡检**
