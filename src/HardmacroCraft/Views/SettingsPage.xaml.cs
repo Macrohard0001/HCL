@@ -564,13 +564,13 @@ public partial class SettingsPage : Page
         AppSettings.Instance.Save();
         // v0.15.6：运行中热切全局样式集会在模板交换时崩溃（旧模板动画 NaN 目标值，
         // 见 v0.15.5 crash.log）—— 必须重启生效，询问立即重启或稍后
-        var result = await ShowRestartDialogAsync();
+        var result = await ShowRestartDialogAsync(oldStyle, style);
         if (result == Wpf.Ui.Controls.ContentDialogResult.Primary)
         {
             App.RestartApplication(); // 保存后拉起新进程读取设置
             return;
         }
-        // 稍后重启：本次会话沿用当前风格，回退设置与下拉回显（新风格下次启动生效）
+        // 取消切换：本次会话与保存配置都沿用当前风格，并恢复下拉回显
         AppSettings.Instance.ThemeStyle = oldStyle;
         AppSettings.Instance.Save();
         _applyingTheme = true;
@@ -583,9 +583,21 @@ public partial class SettingsPage : Page
     /// v0.15.7：重启确认弹窗 —— Wpf.Ui ContentDialog（宿主为 MainWindow 的
     /// RootContentDialog），与全局主题样式统一；找不到宿主时退回 Win32 MessageBox。
     /// </summary>
-    private async Task<Wpf.Ui.Controls.ContentDialogResult> ShowRestartDialogAsync()
+    private async Task<Wpf.Ui.Controls.ContentDialogResult> ShowRestartDialogAsync(
+        string oldStyle, string newStyle)
     {
-        var message = (string?)TryFindResource("S.Settings.RestartConfirm") ?? "主题风格切换需要重建全局资源字典，重启应用后生效。";
+        string StyleName(string style) =>
+            (string?)TryFindResource(style == "fluent" ? "S.Set.ThemeStyleFluent" : "S.Set.ThemeStyleMetro")
+            ?? (style == "fluent" ? "Fluent" : "Metro");
+        var message = ((string?)TryFindResource("S.Settings.RestartConfirm")
+                       ?? "主题风格切换需要重建全局资源字典，重启应用后生效。")
+            + "\n\n"
+            + string.Format((string?)TryFindResource("S.Settings.RestartCurrent") ?? "当前风格：{0}", StyleName(oldStyle))
+            + "\n"
+            + string.Format((string?)TryFindResource("S.Settings.RestartTarget") ?? "切换为：{0}", StyleName(newStyle))
+            + "\n\n"
+            + ((string?)TryFindResource("S.Settings.RestartChoiceHint")
+               ?? "选择“立即重启”应用新风格；选择“取消”则保持当前风格。");
         var presenter = Window.GetWindow(this)?.FindName("RootContentDialog") as System.Windows.Controls.ContentPresenter;
         if (presenter is null)
         {
@@ -601,7 +613,7 @@ public partial class SettingsPage : Page
             Title = (string?)TryFindResource("S.Settings.ThemeStyle") ?? "主题风格",
             Content = message,
             PrimaryButtonText = (string?)TryFindResource("S.Settings.RestartNow") ?? "立即重启",
-            CloseButtonText = (string?)TryFindResource("S.Common.Later") ?? "稍后",
+            CloseButtonText = (string?)TryFindResource("S.Common.Cancel") ?? "取消",
             DefaultButton = Wpf.Ui.Controls.ContentDialogButton.Primary,
             DialogHost = presenter,
         };

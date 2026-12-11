@@ -1,0 +1,64 @@
+<!--
+    v0.16.22：UUID / 头像查询工具 ——
+    输入玩家名 → Mojang API 解析正版 UUID（uuid 带连字符格式化）→
+    mc-heads.net 头像预览（撞名正版显示其皮肤头部）。纯查询，不写任何配置。
+-->
+<UserControl x:Class="HardmacroCraft.Views.Tools.UuidTool"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 第 1 行：输入 + 查询 -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:TextBox x:Name="TxtName" Height="34"
+                        PlaceholderText="{DynamicResource S.Tool.UuidPlaceholder}"
+                        KeyDown="TxtName_KeyDown" />
+            <ui:Button x:Name="BtnQuery" Grid.Column="2" Appearance="Primary" Height="34"
+                       Padding="18,0" Content="{DynamicResource S.Tool.UuidQuery}"
+                       Click="BtnQuery_Click" />
+        </Grid>
+
+        <!-- 第 2 行：结果卡（头像 + UUID） -->
+        <Border x:Name="ResultCard" Grid.Row="1" Style="{DynamicResource HmCard}"
+                Margin="0,14,0,0" Visibility="Collapsed">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image x:Name="ImgAvatar" Width="64" Height="64"
+                       RenderOptions.BitmapScalingMode="NearestNeighbor"
+                       VerticalAlignment="Top" />
+                <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                    <TextBlock x:Name="TxtPlayerName" FontWeight="Medium" FontSize="16" />
+                    <Grid Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="TxtUuid" FontFamily="Consolas, Cascadia Mono, monospace"
+                                   TextWrapping="Wrap" Style="{StaticResource HmHint}" />
+                        <ui:Button x:Name="BtnCopy" Grid.Column="1" Margin="8,0,0,0" MinHeight="26"
+                                   Content="{DynamicResource S.Tool.UuidCopy}" Click="BtnCopy_Click" />
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 第 3 行：状态 -->
+        <TextBlock x:Name="TxtStatus" Grid.Row="2" Style="{StaticResource HmHint}"
+                   TextWrapping="Wrap" Margin="0,10,0,0" />
+    </Grid>
+</UserControl>

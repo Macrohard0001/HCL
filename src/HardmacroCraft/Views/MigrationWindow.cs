@@ -58,6 +58,8 @@ public static class MigrationWindow
             Content = (string)Application.Current.TryFindResource("S.Mig.CustomFolder")!,
             MinHeight = 32, Padding = new Thickness(14, 0, 14, 0), Margin = new Thickness(0, 0, 8, 0),
         };
+        if (string.Equals(AppSettings.Instance.ThemeStyle, "metro", StringComparison.OrdinalIgnoreCase))
+            btnCustom.Style = (Style)Application.Current.FindResource("Win10.ContentButton");
         btnCustom.Click += (_, _) =>
         {
             var dlg = new Microsoft.Win32.OpenFolderDialog

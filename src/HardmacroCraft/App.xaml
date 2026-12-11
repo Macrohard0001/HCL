@@ -13,6 +13,20 @@
 
             <!-- ================= Hardmacro Craft 设计令牌 ================= -->
 
+            <!-- Fluent 原圆角令牌。ApplyMetroOverlay 会在 Metro 启动时将这些令牌归零，
+                 保留原值可避免切回 Fluent 后形状发生变化。 -->
+            <CornerRadius x:Key="HmCornerRadius2_5">2.5</CornerRadius>
+            <CornerRadius x:Key="HmCornerRadius4">4</CornerRadius>
+            <CornerRadius x:Key="HmCornerRadius5">5</CornerRadius>
+            <CornerRadius x:Key="HmCornerRadius6">6</CornerRadius>
+            <CornerRadius x:Key="HmCornerRadius7">7</CornerRadius>
+            <CornerRadius x:Key="HmCornerRadius8">8</CornerRadius>
+            <CornerRadius x:Key="HmCornerRadius9">9</CornerRadius>
+            <CornerRadius x:Key="HmCornerRadius10">10</CornerRadius>
+            <CornerRadius x:Key="HmCornerRadius14">14</CornerRadius>
+            <CornerRadius x:Key="HmCornerRadius22">22</CornerRadius>
+            <DropShadowEffect x:Key="HmCardShadow" BlurRadius="22" ShadowDepth="2" Opacity="0.32" />
+
             <!-- 页面标题（PCL 式：左侧强调条） -->
             <Style x:Key="HmPageTitle" TargetType="{x:Type TextBlock}">
                 <Setter Property="FontSize" Value="28" />
@@ -179,8 +193,8 @@
                                 <!-- 必须命名为 PART_ScrollContentPresenter：ScrollViewer 通过该名字
                                      绑定 ScrollInfo，缺失会导致鼠标滚轮完全无法滚动页面 -->
                                 <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
-                                                        Grid.RowSpan="2" Grid.ColumnSpan="2"
-                                                        Margin="{TemplateBinding Padding}"
+                                                         Grid.Row="0" Grid.Column="0"
+                                                         Margin="{TemplateBinding Padding}"
                                                         Content="{TemplateBinding Content}"
                                                         ContentTemplate="{TemplateBinding ContentTemplate}"
                                                         CanContentScroll="{TemplateBinding CanContentScroll}" />

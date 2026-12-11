@@ -20,7 +20,7 @@
         </StackPanel>
 
         <!-- 搜索工具条（v0.1.8：筛选收进「筛选」按钮 + 弹出卡片，PCL 式；工具条不再平铺下拉框） -->
-        <Border Grid.Row="1" Style="{StaticResource HmCard}" Margin="0,0,0,12">
+        <Border Grid.Row="1" Style="{DynamicResource HmCard}" Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -49,12 +49,10 @@
         <!-- v0.1.8 筛选弹出卡片（PCL 式：按钮弹出 / 点外部关闭 / 选择即生效并记忆） -->
         <Popup Grid.Row="1" x:Name="PupFilter" PlacementTarget="{Binding ElementName=BtnFilter}"
                Placement="Bottom" StaysOpen="False" AllowsTransparency="True" VerticalOffset="6">
-            <Border Width="344" CornerRadius="10" Padding="16,14"
+            <Border Width="344" CornerRadius="{DynamicResource HmCornerRadius10}" Padding="16,14"
                     Background="{DynamicResource ApplicationBackgroundBrush}"
-                    BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}" BorderThickness="1">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="22" ShadowDepth="2" Opacity="0.32" />
-                </Border.Effect>
+                    BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}" BorderThickness="1"
+                    Effect="{DynamicResource HmCardShadow}">
                 <StackPanel>
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
@@ -130,14 +128,16 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <ListBox Grid.Row="0" x:Name="LstResults" Style="{StaticResource HmListBox}"
+            <ListBox Grid.Row="0" x:Name="LstResults" Style="{DynamicResource HmListBox}"
                      VirtualizingPanel.VirtualizationMode="Recycling"
                      PreviewMouseLeftButtonUp="LstResults_PreviewMouseUp">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <Grid Margin="12,10">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="34" />
+                                <!-- v0.17.0：34 → 40 —— Wpf.Ui 复选框模板比 Win10 宽，34px 列
+                                     居中溢出后右缘被第 1 列图标底裁掉（用户实测） -->
+                                <ColumnDefinition Width="40" />
                                 <ColumnDefinition Width="56" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -145,7 +145,7 @@
                             <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"
                                       VerticalAlignment="Center" HorizontalAlignment="Center"
                                       Checked="ChkSelect_Changed" Unchecked="ChkSelect_Changed" />
-                            <Border Grid.Column="1" Width="52" Height="52" CornerRadius="9"
+                            <Border Grid.Column="1" Width="52" Height="52" CornerRadius="{DynamicResource HmCornerRadius9}"
                                     Background="{DynamicResource ControlFillColorSecondaryBrush}">
                                 <Image Source="{Binding IconUrl}" Stretch="UniformToFill" />
                             </Border>
@@ -170,7 +170,7 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border CornerRadius="4" Padding="6,1.5" Margin="0,0,6,0"
+                                            <Border CornerRadius="{DynamicResource HmCornerRadius4}" Padding="6,1.5" Margin="0,0,6,0"
                                                     Background="{DynamicResource SubtleFillColorSecondaryBrush}">
                                                 <TextBlock Text="{Binding}" FontSize="10.5"
                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -198,7 +198,7 @@
 
             <!-- 搜索过渡层（v0.1.5，PCL 式「正在搜索」） -->
             <Border Grid.RowSpan="2" x:Name="PnlSearching" Visibility="Collapsed"
-                    Background="{DynamicResource ApplicationBackgroundBrush}" Opacity="0.82" CornerRadius="8"
+                    Background="{DynamicResource ApplicationBackgroundBrush}" Opacity="0.82" CornerRadius="{DynamicResource HmCornerRadius8}"
                     KeyboardNavigation.TabNavigation="None" Focusable="False">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                     <ui:ProgressRing Width="42" Height="42" IsIndeterminate="True" />
@@ -209,7 +209,7 @@
 
             <!-- 模组详情页（v0.1.5，PCL 式：单击结果行进入，返回按钮回列表） -->
             <Border Grid.RowSpan="2" x:Name="PnlDetail" Visibility="Collapsed"
-                    Background="{DynamicResource ApplicationBackgroundBrush}" CornerRadius="8">
+                    Background="{DynamicResource ApplicationBackgroundBrush}" CornerRadius="{DynamicResource HmCornerRadius8}">
                 <ScrollViewer Style="{StaticResource HmScrollViewer}">
                     <StackPanel Margin="4,2,4,8">
                         <Grid Margin="0,0,0,10">
@@ -221,7 +221,7 @@
                                        HorizontalAlignment="Right" Click="BtnDetailOpenWeb_Click" />
                         </Grid>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <Border Width="64" Height="64" CornerRadius="10"
+                            <Border Width="64" Height="64" CornerRadius="{DynamicResource HmCornerRadius10}"
                                     Background="{DynamicResource ControlFillColorSecondaryBrush}">
                                 <Grid>
                                     <Image x:Name="ImgDetailIcon" Stretch="UniformToFill" Visibility="Collapsed" />
@@ -242,7 +242,7 @@
                         <ui:Button x:Name="BtnDetailDownload" Content="{DynamicResource S.Mod.Download}"
                                    Appearance="Primary" Icon="{ui:SymbolIcon ArrowDownload24}" MinHeight="30"
                                    HorizontalAlignment="Left" Click="BtnDetailDownload_Click" />
-                        <Border Margin="0,12,0,0" CornerRadius="8" Padding="14,10"
+                        <Border Margin="0,12,0,0" CornerRadius="{DynamicResource HmCornerRadius8}" Padding="14,10"
                                 Background="{DynamicResource ControlFillColorDefaultBrush}">
                             <TextBlock x:Name="TxtDetailBody" FontSize="12.5" TextWrapping="Wrap" LineHeight="20"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -254,7 +254,7 @@
 
         <!-- 本机 Mod 管理（PCL 式：列出 / 禁用 / 启用 / 删除） -->
         <!-- 批量操作条（PCL 式：勾选后一键批量安装） -->
-        <Border Grid.Row="3" x:Name="PnlBatch" Style="{StaticResource HmCard}" Margin="0,0,0,12"
+        <Border Grid.Row="3" x:Name="PnlBatch" Style="{DynamicResource HmCard}" Margin="0,0,0,12"
                 Visibility="Collapsed">
             <StackPanel Orientation="Horizontal">
                 <ui:SymbolIcon Symbol="CheckboxChecked24" FontSize="16" VerticalAlignment="Center"

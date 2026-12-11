@@ -26,19 +26,22 @@
                  MinWidth="900" MinHeight="520"
                  WindowStartupLocation="CenterScreen"
                  ShowTitleBar="True"
+                 ShowIconOnTitleBar="False"
                  TitleCharacterCasing="Normal"
                  TitleBarHeight="32"
                  FontFamily="Microsoft YaHei UI, Microsoft YaHei, Segoe UI"
                  WindowTitleBrush="{DynamicResource ApplicationBackgroundBrush}"
                  NonActiveWindowTitleBrush="{DynamicResource ApplicationBackgroundBrush}"
                  TitleForeground="{DynamicResource TextFillColorPrimaryBrush}"
-                 WindowTransitionsEnabled="False"
-                 Icon="pack://application:,,,/Assets/icon.jpg"
+                  WindowTransitionsEnabled="False"
+                  GlowBrush="{x:Null}"
+                  NonActiveGlowBrush="{x:Null}"
+                  Icon="pack://application:,,,/Assets/icon.ico"
                  Background="{DynamicResource ApplicationBackgroundBrush}">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
-        <!-- 导航项：Win10 式图标 + 标签行（窄轨时隐藏标签） -->
+        <!-- Win10《设置》式导航：中性选中底、3px 蓝色指示条、短促hover/选中反馈。 -->
         <Style x:Key="MetroNavItem" TargetType="ListBoxItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Padding" Value="0" />
@@ -48,31 +51,85 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Root" Background="{TemplateBinding Background}"
-                                Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Root" Background="Transparent" Padding="{TemplateBinding Padding}">
                             <Grid>
-                                <!-- Win10 NavigationView 式选中强调条（3px 圆头竖条，经典蓝） -->
+                                <Border x:Name="SelectedLayer" Background="{DynamicResource NavItemSelectedBackground}"
+                                        Opacity="0" IsHitTestVisible="False" />
+                                <Border x:Name="HoverLayer" Background="{DynamicResource SubtleFillColorSecondary}"
+                                        Opacity="0" IsHitTestVisible="False" />
                                 <Border x:Name="SelPill" Width="3" Height="20" HorizontalAlignment="Left"
-                                        VerticalAlignment="Center" CornerRadius="1.5"
-                                        Background="{DynamicResource SystemAccentColorBrush}"
-                                        Visibility="Collapsed" />
+                                        VerticalAlignment="Center" Background="{DynamicResource SystemAccentColorBrush}"
+                                        Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0,0.5">
+                                    <Border.RenderTransform>
+                                        <ScaleTransform ScaleY="0.4" />
+                                    </Border.RenderTransform>
+                                </Border>
                                 <ContentPresenter />
+                                <Border x:Name="FocusRect" BorderBrush="{DynamicResource FocusStrokeColorOuter}"
+                                        BorderThickness="1" Opacity="0" IsHitTestVisible="False" />
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background"
-                                        Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.1" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.1" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Root" Property="Background"
-                                        Value="{DynamicResource NavItemSelectedBackground}" />
-                                <Setter TargetName="SelPill" Property="Visibility" Value="Visible" />
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.12" />
+                                            <DoubleAnimation Storyboard.TargetName="SelPill" Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.12" />
+                                            <DoubleAnimation Storyboard.TargetName="SelPill"
+                                                             Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleY)"
+                                                             To="1" Duration="0:0:0.14" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedLayer" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.1" />
+                                            <DoubleAnimation Storyboard.TargetName="SelPill" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.1" />
+                                            <DoubleAnimation Storyboard.TargetName="SelPill"
+                                                             Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleY)"
+                                                             To="0.4" Duration="0:0:0.1" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="FocusRect" Property="Opacity" Value="1" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.45" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+        <Style x:Key="MetroNavChildItem" TargetType="ListBoxItem"
+               BasedOn="{StaticResource MetroNavItem}">
+            <Setter Property="Margin" Value="16,0,2,1" />
         </Style>
     </Window.Resources>
 
@@ -85,7 +142,7 @@
         <!-- 左侧导航窗格（Win10 NavigationView 式） -->
         <Border x:Name="PaneBorder" Grid.Column="0" Width="224"
                 Background="{DynamicResource ApplicationBackgroundBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                BorderBrush="{DynamicResource ControlStrokeColorDefault}"
                 BorderThickness="0,0,1,0">
             <DockPanel>
                 <!-- 汉堡按钮（折叠 224 ↔ 48）。
@@ -110,7 +167,7 @@
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="Bd" Property="Background"
-                                            Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                            Value="{DynamicResource SubtleFillColorSecondary}" />
                                 </Trigger>
                                 <Trigger Property="IsChecked" Value="False">
                                     <Setter Property="Opacity" Value="0.75" />
@@ -122,7 +179,8 @@
 
                 <!-- 底部：设置 / 关于 -->
                 <ListBox x:Name="FooterNav" DockPanel.Dock="Bottom" Background="Transparent"
-                         BorderThickness="0" SelectionMode="Single"
+                          BorderBrush="{DynamicResource ControlStrokeColorDefault}"
+                          BorderThickness="0,1,0,0" Padding="0,4,0,0" SelectionMode="Single"
                          ItemContainerStyle="{StaticResource MetroNavItem}"
                          SelectionChanged="NavList_SelectionChanged">
                     <ListBoxItem Tag="{x:Type views:SettingsPage}">
@@ -167,7 +225,7 @@
                     </ListBoxItem>
 
                     <!-- 下载分组（Win10 式可折叠组头） -->
-                    <Expander Header="{DynamicResource S.Nav.DownloadMenu}" IsExpanded="False"
+                    <Expander x:Name="DownloadExpander" Header="{DynamicResource S.Nav.DownloadMenu}" IsExpanded="False"
                               Margin="2,1" Background="Transparent"
                               Foreground="{DynamicResource TextFillColorPrimaryBrush}">
                         <Expander.Style>
@@ -177,21 +235,63 @@
                                         <ControlTemplate TargetType="Expander">
                                             <StackPanel>
                                                 <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
-                                                              HorizontalContentAlignment="Left" Background="Transparent"
-                                                              BorderThickness="0" Padding="8,10" Cursor="Hand">
-                                                    <DockPanel>
-                                                        <TextBlock DockPanel.Dock="Left" Width="40" FontFamily="Segoe MDL2 Assets"
+                                                              HorizontalContentAlignment="Stretch" Background="Transparent"
+                                                              BorderThickness="0" Padding="4,10" Cursor="Hand">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="40" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="24" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Width="40" FontFamily="Segoe MDL2 Assets"
                                                                    Text="&#xE896;" FontSize="16" VerticalAlignment="Center" />
-                                                        <TextBlock Text="{TemplateBinding Header}" VerticalAlignment="Center"
+                                                        <TextBlock Grid.Column="1" Text="{TemplateBinding Header}" VerticalAlignment="Center"
                                                                    Visibility="{Binding IsChecked, ElementName=Hamburger, Converter={StaticResource BoolToVis}}" />
-                                                    </DockPanel>
+                                                        <TextBlock Grid.Column="2" x:Name="GroupChevron" FontFamily="Segoe MDL2 Assets"
+                                                                   Text="&#xE70D;" FontSize="12" HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"
+                                                                   Visibility="{Binding IsChecked, ElementName=Hamburger, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock.RenderTransform>
+                                                                <RotateTransform Angle="0" />
+                                                            </TextBlock.RenderTransform>
+                                                        </TextBlock>
+                                                    </Grid>
                                                 </ToggleButton>
                                                 <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed"
-                                                                  ContentSource="Content" />
+                                                                  ContentSource="Content" Opacity="0">
+                                                    <ContentPresenter.RenderTransform>
+                                                        <TranslateTransform Y="-4" />
+                                                    </ContentPresenter.RenderTransform>
+                                                </ContentPresenter>
                                             </StackPanel>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsExpanded" Value="True">
                                                     <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible" />
+                                                    <Trigger.EnterActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="ExpandSite"
+                                                                                 Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" />
+                                                                <DoubleAnimation Storyboard.TargetName="ExpandSite"
+                                                                                 Storyboard.TargetProperty="RenderTransform.(TranslateTransform.Y)"
+                                                                                 To="0" Duration="0:0:0.14" />
+                                                                <DoubleAnimation Storyboard.TargetName="GroupChevron"
+                                                                                 Storyboard.TargetProperty="RenderTransform.(RotateTransform.Angle)"
+                                                                                 To="180" Duration="0:0:0.14" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.EnterActions>
+                                                    <Trigger.ExitActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="ExpandSite"
+                                                                                 Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1" />
+                                                                <DoubleAnimation Storyboard.TargetName="GroupChevron"
+                                                                                 Storyboard.TargetProperty="RenderTransform.(RotateTransform.Angle)"
+                                                                                 To="0" Duration="0:0:0.12" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.ExitActions>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -199,57 +299,69 @@
                                 </Setter>
                             </Style>
                         </Expander.Style>
-                        <StackPanel>
+                        <!-- 独立 ListBox 让子项拥有真实选中态并触发统一导航；
+                             直接散落在 StackPanel 中的 ListBoxItem 不会可靠驱动父列表。 -->
+                        <ListBox x:Name="DownloadNav" Background="Transparent" BorderThickness="0"
+                                 Padding="0,0,0,4" SelectionMode="Single"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                 ScrollViewer.CanContentScroll="False"
+                                 ItemContainerStyle="{StaticResource MetroNavChildItem}"
+                                 SelectionChanged="NavList_SelectionChanged">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
                             <ListBoxItem Tag="{x:Type views:DownloadGamePage}">
-                                <DockPanel Height="38" Margin="4,0">
-                                    <TextBlock DockPanel.Dock="Left" Width="40" FontFamily="Segoe MDL2 Assets" Text="&#xE896;" FontSize="14" VerticalAlignment="Center" />
+                                <DockPanel Height="36" Margin="2,0">
+                                    <TextBlock DockPanel.Dock="Left" Width="32" FontFamily="Segoe MDL2 Assets" Text="&#xE896;" FontSize="14" VerticalAlignment="Center" />
                                     <TextBlock Text="{DynamicResource S.Nav.DownloadGame}" VerticalAlignment="Center" FontSize="13"
                                                Visibility="{Binding IsChecked, ElementName=Hamburger, Converter={StaticResource BoolToVis}}" />
                                 </DockPanel>
                             </ListBoxItem>
                             <ListBoxItem Tag="{x:Type views:ModsPage}">
-                                <DockPanel Height="38" Margin="4,0">
-                                    <TextBlock DockPanel.Dock="Left" Width="40" FontFamily="Segoe MDL2 Assets" Text="&#xE71D;" FontSize="14" VerticalAlignment="Center" />
+                                <DockPanel Height="36" Margin="2,0">
+                                    <TextBlock DockPanel.Dock="Left" Width="32" FontFamily="Segoe MDL2 Assets" Text="&#xE71D;" FontSize="14" VerticalAlignment="Center" />
                                     <TextBlock Text="{DynamicResource S.Nav.Mods}" VerticalAlignment="Center" FontSize="13"
                                                Visibility="{Binding IsChecked, ElementName=Hamburger, Converter={StaticResource BoolToVis}}" />
                                 </DockPanel>
                             </ListBoxItem>
                             <ListBoxItem Tag="{x:Type views:ModpacksPage}">
-                                <DockPanel Height="38" Margin="4,0">
-                                    <TextBlock DockPanel.Dock="Left" Width="40" FontFamily="Segoe MDL2 Assets" Text="&#xE7B8;" FontSize="14" VerticalAlignment="Center" />
+                                <DockPanel Height="36" Margin="2,0">
+                                    <TextBlock DockPanel.Dock="Left" Width="32" FontFamily="Segoe MDL2 Assets" Text="&#xE7B8;" FontSize="14" VerticalAlignment="Center" />
                                     <TextBlock Text="{DynamicResource S.Nav.Modpacks}" VerticalAlignment="Center" FontSize="13"
                                                Visibility="{Binding IsChecked, ElementName=Hamburger, Converter={StaticResource BoolToVis}}" />
                                 </DockPanel>
                             </ListBoxItem>
                             <ListBoxItem Tag="{x:Type views:ShadersPage}">
-                                <DockPanel Height="38" Margin="4,0">
-                                    <TextBlock DockPanel.Dock="Left" Width="40" FontFamily="Segoe MDL2 Assets" Text="&#xE706;" FontSize="14" VerticalAlignment="Center" />
+                                <DockPanel Height="36" Margin="2,0">
+                                    <TextBlock DockPanel.Dock="Left" Width="32" FontFamily="Segoe MDL2 Assets" Text="&#xE706;" FontSize="14" VerticalAlignment="Center" />
                                     <TextBlock Text="{DynamicResource S.Nav.Shaders}" VerticalAlignment="Center" FontSize="13"
                                                Visibility="{Binding IsChecked, ElementName=Hamburger, Converter={StaticResource BoolToVis}}" />
                                 </DockPanel>
                             </ListBoxItem>
                             <ListBoxItem Tag="{x:Type views:ResourcePacksPage}">
-                                <DockPanel Height="38" Margin="4,0">
-                                    <TextBlock DockPanel.Dock="Left" Width="40" FontFamily="Segoe MDL2 Assets" Text="&#xE790;" FontSize="14" VerticalAlignment="Center" />
+                                <DockPanel Height="36" Margin="2,0">
+                                    <TextBlock DockPanel.Dock="Left" Width="32" FontFamily="Segoe MDL2 Assets" Text="&#xE790;" FontSize="14" VerticalAlignment="Center" />
                                     <TextBlock Text="{DynamicResource S.Nav.Resources}" VerticalAlignment="Center" FontSize="13"
                                                Visibility="{Binding IsChecked, ElementName=Hamburger, Converter={StaticResource BoolToVis}}" />
                                 </DockPanel>
                             </ListBoxItem>
                             <ListBoxItem Tag="{x:Type views:DatapacksPage}">
-                                <DockPanel Height="38" Margin="4,0">
-                                    <TextBlock DockPanel.Dock="Left" Width="40" FontFamily="Segoe MDL2 Assets" Text="&#xE9D9;" FontSize="14" VerticalAlignment="Center" />
+                                <DockPanel Height="36" Margin="2,0">
+                                    <TextBlock DockPanel.Dock="Left" Width="32" FontFamily="Segoe MDL2 Assets" Text="&#xE9D9;" FontSize="14" VerticalAlignment="Center" />
                                     <TextBlock Text="{DynamicResource S.Nav.Datapacks}" VerticalAlignment="Center" FontSize="13"
                                                Visibility="{Binding IsChecked, ElementName=Hamburger, Converter={StaticResource BoolToVis}}" />
                                 </DockPanel>
                             </ListBoxItem>
                             <ListBoxItem Tag="{x:Type views:ModSetupPage}">
-                                <DockPanel Height="38" Margin="4,0">
-                                    <TextBlock DockPanel.Dock="Left" Width="40" FontFamily="Segoe MDL2 Assets" Text="&#xE71A;" FontSize="14" VerticalAlignment="Center" />
+                                <DockPanel Height="36" Margin="2,0">
+                                    <TextBlock DockPanel.Dock="Left" Width="32" FontFamily="Segoe MDL2 Assets" Text="&#xE71A;" FontSize="14" VerticalAlignment="Center" />
                                     <TextBlock Text="{DynamicResource S.Nav.ModSetup}" VerticalAlignment="Center" FontSize="13"
                                                Visibility="{Binding IsChecked, ElementName=Hamburger, Converter={StaticResource BoolToVis}}" />
                                 </DockPanel>
                             </ListBoxItem>
-                        </StackPanel>
+                        </ListBox>
                     </Expander>
 
                     <ListBoxItem Tag="{x:Type views:VersionsPage}">
@@ -303,5 +415,12 @@
                NavigationUIVisibility="Hidden"
                JournalOwnership="OwnsJournal"
                Focusable="False" />
+
+        <!-- 深浅色切换只做极短淡化，降低整窗画刷瞬间替换的闪烁感。 -->
+        <Border x:Name="ThemeTransitionOverlay" Grid.ColumnSpan="2" Panel.ZIndex="5"
+                Background="{DynamicResource ApplicationBackgroundBrush}"
+                Opacity="0" IsHitTestVisible="False" />
+        <!-- 与 Fluent 壳一致的主题化 ContentDialog 宿主，避免 Metro 回落 Win32 提示框。 -->
+        <ContentPresenter x:Name="RootContentDialog" Grid.ColumnSpan="2" Panel.ZIndex="20" />
     </Grid>
 </mah:MetroWindow>

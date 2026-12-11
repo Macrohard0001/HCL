@@ -27,7 +27,7 @@
 
         <!-- 标题 -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
-            <Border Width="5" Height="22" CornerRadius="2.5"
+            <Border Width="5" Height="22" CornerRadius="{DynamicResource HmCornerRadius2_5}"
                     Background="{DynamicResource SystemAccentColorPrimaryBrush}"
                     VerticalAlignment="Center" Margin="0,0,10,0" />
             <TextBlock x:Name="TxtTitle" FontSize="19" FontWeight="SemiBold"
@@ -37,7 +37,7 @@
                    Text="{DynamicResource S.Dl.LoaderHint}" VerticalAlignment="Bottom" />
 
         <!-- 加载器列表 -->
-        <ListBox x:Name="LstLoaders" Grid.Row="1" Style="{StaticResource HmListBox}"
+        <ListBox x:Name="LstLoaders" Grid.Row="1" Style="{DynamicResource HmListBox}"
                  BorderThickness="0" Background="Transparent"
                  SelectionMode="Single" SelectionChanged="LstLoaders_SelectionChanged">
             <ListBox.ItemTemplate>
@@ -47,7 +47,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="34" Height="34" CornerRadius="8" Grid.Column="0"
+                        <Border Width="34" Height="34" CornerRadius="{DynamicResource HmCornerRadius8}" Grid.Column="0"
                                 Background="{DynamicResource SubtleFillColorTertiaryBrush}">
                             <Image Source="{Binding Icon}" Width="24" Height="24"
                                    RenderOptions.BitmapScalingMode="NearestNeighbor" />
@@ -56,13 +56,13 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14.5"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                <Border CornerRadius="{DynamicResource HmCornerRadius4}" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
                                         Background="#3327C93F" BorderBrush="#27C93F" BorderThickness="1"
                                         Visibility="{Binding RecommendedVisibility}">
                                     <TextBlock Text="{DynamicResource S.Dl.LoaderRecommended}" FontSize="10.5"
                                                Foreground="#2FD155" />
                                 </Border>
-                                <Border CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                <Border CornerRadius="{DynamicResource HmCornerRadius4}" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
                                         Background="{DynamicResource SubtleFillColorTertiaryBrush}"
                                         BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                                         BorderThickness="1" Visibility="{Binding LegacyVisibility}">

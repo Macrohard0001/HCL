@@ -145,8 +145,20 @@ public partial class App : Application
 
         // fix3：清理历史版本在 %APPDATA% 产生的 .minecraft 空壳
         //（仅含 version_manifest_v2.json 垃圾文件才删，真实游戏目录一律不动）
-        try { Services.LauncherService.CleanupPollutedAppDataShell(m => Services.BootLogger.Info(m)); }
-        catch (Exception ex) { Services.BootLogger.Error("APPDATA 空壳清理失败: " + ex.Message); }
+        // v0.16.22：改为后台线程 —— 此前同步递归扫描 %APPDATA%\.minecraft，
+        // 目录一大（Java 运行时残留数万文件）就把主线程卡住数秒，是"启动慢"的
+        // 主因之一；清理结果照常落 boot.log，不阻塞窗口创建。
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                Services.LauncherService.CleanupPollutedAppDataShell(m => Services.BootLogger.Info(m));
+            }
+            catch (Exception ex)
+            {
+                Services.BootLogger.Error("APPDATA 空壳清理失败: " + ex.Message);
+            }
+        });
 
         // 便携化：所有配置 / 账号都存 exe 同目录 config/
 
@@ -325,7 +337,8 @@ public partial class App : Application
             itemH = fe.ActualHeight;
         }
         if (itemH <= 0) itemH = 48; // 条目未生成 / 不可见时的兜底高度
-        return Math.Max(1.0, deltaPx / itemH);
+        // deltaPx 带方向；先取绝对值换算，再恢复符号，避免向下滚轮被夹成向上的 1 项。
+        return Math.Sign(deltaPx) * Math.Max(1.0, Math.Abs(deltaPx) / itemH);
     }
 
     /// <summary>
@@ -345,6 +358,21 @@ public partial class App : Application
             }
             return Math.Clamp(s.WheelScrollPx, 30, 300);
         }
+    }
+
+    /// <summary>
+    /// 侧栏专用滚轮步长：导航项高度较小，沿用正文的 90px 会显得过于迟缓。
+    /// 在用户的滚轮设置基础上放大 1.35 倍（默认约 120px/格），仍遵循手动 / 系统模式。
+    /// </summary>
+    internal static void ScrollSidebarByWheel(ScrollViewer sv, int delta)
+    {
+        if (delta == 0 || sv.ScrollableHeight <= 0) return;
+        var deltaPx = delta / 120.0 * WheelPxPerNotch * 1.35;
+        var target = Math.Clamp(sv.VerticalOffset - LogicalDelta(sv, deltaPx), 0, sv.ScrollableHeight);
+        // 第三方 NavigationView 的 ScrollEvent 会把平滑滚动误判为“用户拖动”并立即取消；
+        // 侧栏使用确定性的单步偏移，正文仍保留 SmoothScroll。
+        Services.SmoothScroll.Cancel(sv);
+        sv.ScrollToVerticalOffset(target);
     }
 
     /// <summary>判断事件源与 outer 之间是否存在更内层的 ScrollViewer。</summary>
@@ -371,6 +399,12 @@ public partial class App : Application
         }
         return null;
     }
+
+    /// <summary>纯 C# 界面的圆角令牌：Metro 使用 Win10 直角，Fluent 保留原半径。</summary>
+    public static CornerRadius ThemedCornerRadius(double fluentRadius) =>
+        string.Equals(AppSettings.Instance.ThemeStyle, "metro", StringComparison.OrdinalIgnoreCase)
+            ? new CornerRadius(0)
+            : new CornerRadius(fluentRadius);
 
     /// <summary>
     /// 应用主题。所有界面颜色均来自主题资源字典（DynamicResource），
@@ -444,6 +478,26 @@ public partial class App : Application
         }
     }
 
+    private static void ApplyShapeTokens(ResourceDictionary resources, bool metro)
+    {
+        var radii = new (string Key, double Fluent)[]
+        {
+            ("HmCornerRadius2_5", 2.5), ("HmCornerRadius4", 4),
+            ("HmCornerRadius5", 5), ("HmCornerRadius6", 6),
+            ("HmCornerRadius7", 7), ("HmCornerRadius8", 8),
+            ("HmCornerRadius9", 9), ("HmCornerRadius10", 10),
+            ("HmCornerRadius14", 14), ("HmCornerRadius22", 22),
+        };
+        foreach (var radius in radii)
+            resources[radius.Key] = new CornerRadius(metro ? 0 : radius.Fluent);
+        resources["HmCardShadow"] = metro
+            ? null
+            : new System.Windows.Media.Effects.DropShadowEffect
+            {
+                BlurRadius = 22, ShadowDepth = 2, Opacity = 0.32,
+            };
+    }
+
     // Wpf.Ui 主字典 = ui:ControlsDictionary（含标准控件隐式 Fluent 样式 + 全部基建）
     private const string WpfUiMasterDict =
         "pack://application:,,,/Wpf.Ui;component/Resources/Wpf.Ui.xaml";
@@ -477,6 +531,7 @@ public partial class App : Application
         var variant = dark ? "Dark" : "Light";
 
         var resources = Current.Resources;
+        ApplyShapeTokens(resources, on);
         var md = resources.MergedDictionaries;
         try
         {
@@ -572,7 +627,7 @@ public partial class App : Application
                 {
                     // MahApps 2.4.x 主题字典必须带颜色段（程序集资源实测只有 styles/themes/light.blue.baml，
                     // 没有 light.xaml —— v0.15.11 用户机日志证实 404）。Blue = 经典 Win10 蓝
-                    AddChecked($"pack://application:,,,/MahApps.Metro;component/Styles/Themes/{{variant}}.Blue.xaml", loadedDicts);
+                    AddChecked($"pack://application:,,,/MahApps.Metro;component/Styles/Themes/{variant}.Blue.xaml", loadedDicts);
                     AddChecked("pack://application:,,,/MahApps.Metro;component/Styles/Controls.xaml", loadedDicts);
                     // v0.15.9：Metro 皮肤 —— Win10 经典填色压住 Wpf.Ui 主题字典的
                     // WinUI 半透明填充键（ui: 控件保留模板，外观变 Metro 实底）
@@ -614,15 +669,15 @@ public partial class App : Application
                 "light" => false,
                 _ => ApplicationThemeManager.GetSystemTheme() == Wpf.Ui.Appearance.SystemTheme.Dark,
             };
-            var variant = dark ? "Dark.xaml" : "Light.xaml";
+            var variant = dark ? "Dark" : "Light";
             var md = Current.Resources.MergedDictionaries;
             SwapThemeDictInPlace(md, "Wpf.Ui;component/Resources/Theme/",
-                WpfUiThemeDictPrefix + variant);
+                WpfUiThemeDictPrefix + variant + ".xaml");
             SwapThemeDictInPlace(md, "MahApps.Metro;component/Styles/Themes/",
-                $"pack://application:,,,/MahApps.Metro;component/Styles/Themes/{variant}.Blue");
+                $"pack://application:,,,/MahApps.Metro;component/Styles/Themes/{variant}.Blue.xaml");
             // v0.15.9：Metro 皮肤变体同步切换（MetroSkin.Light / MetroSkin.Dark）
             SwapThemeDictInPlace(md, "Themes/MetroSkin.",
-                $"pack://application:,,,/Themes/MetroSkin.{variant}");
+                $"pack://application:,,,/Themes/MetroSkin.{variant}.xaml");
             // v0.16.7：广播变体变化（MetroMainWindow 同步窗控钮 Light/Dark 样式等）
             MetroVariantChanged?.Invoke(dark);
         }

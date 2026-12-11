@@ -17,7 +17,7 @@
         </StackPanel>
 
         <!-- 工具条 -->
-        <Border Grid.Row="1" Style="{StaticResource HmCard}" Margin="0,0,0,12">
+        <Border Grid.Row="1" Style="{DynamicResource HmCard}" Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -45,7 +45,7 @@
         </Border>
 
         <!-- 结果列表（PCL 式信息卡行） -->
-        <ListBox Grid.Row="2" x:Name="LstResults" Style="{StaticResource HmListBox}"
+        <ListBox Grid.Row="2" x:Name="LstResults" Style="{DynamicResource HmListBox}"
                  VirtualizingPanel.VirtualizationMode="Recycling">
             <ListBox.ItemTemplate>
                 <DataTemplate>
@@ -55,7 +55,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Width="52" Height="52" CornerRadius="9"
+                        <Border Grid.Column="0" Width="52" Height="52" CornerRadius="{DynamicResource HmCornerRadius9}"
                                 Background="{DynamicResource ControlFillColorSecondaryBrush}">
                             <Image Source="{Binding IconUrl}" Stretch="UniformToFill" />
                         </Border>
@@ -80,7 +80,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="4" Padding="6,1.5" Margin="0,0,6,0"
+                                        <Border CornerRadius="{DynamicResource HmCornerRadius4}" Padding="6,1.5" Margin="0,0,6,0"
                                                 Background="{DynamicResource SubtleFillColorSecondaryBrush}">
                                             <TextBlock Text="{Binding}" FontSize="10.5"
                                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -111,7 +111,7 @@
 
         <!-- v0.15.0：居中加载过渡层（覆盖结果列表，指示器页面居中） -->
         <Border Grid.Row="2" x:Name="PnlSearching" Visibility="Collapsed"
-                Background="{DynamicResource ApplicationBackgroundBrush}" Opacity="0.82" CornerRadius="8"
+                Background="{DynamicResource ApplicationBackgroundBrush}" Opacity="0.82" CornerRadius="{DynamicResource HmCornerRadius8}"
                 KeyboardNavigation.TabNavigation="None" Focusable="False">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                 <ui:ProgressRing Width="42" Height="42" IsIndeterminate="True" />

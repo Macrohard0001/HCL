@@ -42,6 +42,176 @@ public static class TouchSupport
     /// <summary>左缘手势区宽度 / 右滑触发位移（px）。</summary>
     public const double EdgeWidth = 36, BackSwipeDistance = 110;
 
+    // ④ 侧栏专用纵向拖动：原生 PanningMode 会被内层 ListBox / NavigationView
+    // 的 ScrollViewer 抢先捕获。这里在窗格预览阶段判定方向，达到阈值后才接管；
+    // 轻点不捕获、不Handled，导航项和分组按钮仍按原逻辑响应。
+    private const double SidebarDragThreshold = 8;
+    private static readonly Dictionary<int, SidebarDragState> _sidebarDrags = new();
+
+    private sealed class SidebarDragState
+    {
+        public SidebarDragState(UIElement pane, ScrollViewer viewer, Point start)
+        {
+            Pane = pane;
+            Viewer = viewer;
+            Start = start;
+            StartOffset = viewer.VerticalOffset;
+            LastY = start.Y;
+            LastMoveUtc = DateTime.UtcNow;
+        }
+
+        public UIElement Pane { get; }
+        public ScrollViewer Viewer { get; }
+        public Point Start { get; }
+        public double StartOffset { get; }
+        public bool Dragging { get; set; }
+        // 甩动惯性采样（px / ms）：保留最近两帧算松手速度
+        public DateTime LastMoveUtc { get; set; }
+        public double LastY { get; set; }
+        public double VelocityPxPerMs { get; set; }
+    }
+
+    /// <summary>
+    /// 为一个导航窗格启用直接触摸拖动。viewerResolver 按事件源选择真正可滚动的侧栏
+    /// ScrollViewer；isExcluded 用于排除正文等不应被接管的子树（Fluent 必须排除内容区）。
+    /// </summary>
+    public static void EnableSidebarTouch(
+        UIElement pane,
+        Func<DependencyObject?, ScrollViewer?> viewerResolver,
+        Func<DependencyObject?, bool>? isExcluded = null)
+    {
+        ArgumentNullException.ThrowIfNull(pane);
+        ArgumentNullException.ThrowIfNull(viewerResolver);
+
+        pane.AddHandler(UIElement.PreviewTouchDownEvent,
+            new EventHandler<TouchEventArgs>((_, e) =>
+                OnSidebarTouchDown(pane, viewerResolver, isExcluded, e)), handledEventsToo: true);
+        pane.AddHandler(UIElement.PreviewTouchMoveEvent,
+            new EventHandler<TouchEventArgs>((_, e) => OnSidebarTouchMove(e)), handledEventsToo: true);
+        pane.AddHandler(UIElement.PreviewTouchUpEvent,
+            new EventHandler<TouchEventArgs>((_, e) => OnSidebarTouchUp(e)), handledEventsToo: true);
+        if (pane is FrameworkElement fe)
+            fe.Unloaded += (_, _) => ClearSidebarTouches(pane);
+    }
+
+    private static void OnSidebarTouchDown(
+        UIElement pane,
+        Func<DependencyObject?, ScrollViewer?> viewerResolver,
+        Func<DependencyObject?, bool>? isExcluded,
+        TouchEventArgs e)
+    {
+        try
+        {
+            var source = e.OriginalSource as DependencyObject;
+            if (isExcluded?.Invoke(source) == true || _backFired.Contains((TouchDevice)e.Device)) return;
+            // 同一窗格一次只跟踪一根手指，避免双指触控互相争抢偏移量。
+            if (_sidebarDrags.Values.Any(s => ReferenceEquals(s.Pane, pane))) return;
+
+            var viewer = viewerResolver(source);
+            if (viewer is not { ScrollableHeight: > 0 }) return;
+
+            // 必须在原生 ScrollViewer 的 TouchDown 类处理器之前关闭窗格内 panning，
+            // 否则内层滚动器会先捕获 TouchDevice，外层只能收到不完整的移动序列。
+            DisableNativeSidebarPanning(pane, isExcluded);
+            viewer.CanContentScroll = false; // 侧栏统一按物理像素，而非逻辑条目滚动
+            _sidebarDrags[e.TouchDevice.Id] = new SidebarDragState(
+                pane, viewer, e.GetTouchPoint(pane).Position);
+        }
+        catch { /* 模板尚在重建时保留原行为，不影响导航 */ }
+    }
+
+    private static void OnSidebarTouchMove(TouchEventArgs e)
+    {
+        if (!_sidebarDrags.TryGetValue(e.TouchDevice.Id, out var state)) return;
+        try
+        {
+            // 已识别为左缘后退手势后，不允许同一根手指再转成侧栏滚动。
+            if (_backFired.Contains((TouchDevice)e.Device))
+            {
+                _sidebarDrags.Remove(e.TouchDevice.Id);
+                return;
+            }
+
+            var p = e.GetTouchPoint(state.Pane).Position;
+            var dx = p.X - state.Start.X;
+            var dy = p.Y - state.Start.Y;
+            if (!state.Dragging)
+            {
+                // 明显横向移动交给分组、后退等原手势，不做纵向滚动。
+                if (Math.Abs(dx) >= SidebarDragThreshold && Math.Abs(dx) > Math.Abs(dy))
+                {
+                    _sidebarDrags.Remove(e.TouchDevice.Id);
+                    return;
+                }
+                if (Math.Abs(dy) < SidebarDragThreshold || Math.Abs(dy) < Math.Abs(dx) * 1.2)
+                    return;
+
+                state.Dragging = true;
+                SmoothScroll.Cancel(state.Viewer);
+                state.Pane.CaptureTouch(e.TouchDevice);
+            }
+
+            // 内容跟手：手指向上（dy<0）→ VerticalOffset 增大，内容向下翻。
+            var target = Math.Clamp(state.StartOffset - dy, 0, state.Viewer.ScrollableHeight);
+            state.Viewer.ScrollToVerticalOffset(target);
+
+            // v0.17.0：松手惯性采样（指数平滑，窗口期 ~50ms 内的两帧估速）。
+            var now = DateTime.UtcNow;
+            var dt = (now - state.LastMoveUtc).TotalMilliseconds;
+            if (dt > 1 && dt < 50)
+                state.VelocityPxPerMs =
+                    0.6 * (state.LastY - p.Y) / dt + 0.4 * state.VelocityPxPerMs;
+            else if (dt >= 50)
+                state.VelocityPxPerMs = 0; // 停顿即归零，悬停后松手不滑
+            state.LastMoveUtc = now;
+            state.LastY = p.Y;
+
+            e.Handled = true; // 阻止内层 panning 再滚一次，并抑制拖动后的误点击
+        }
+        catch { }
+    }
+
+    private static void OnSidebarTouchUp(TouchEventArgs e)
+    {
+        if (!_sidebarDrags.TryGetValue(e.TouchDevice.Id, out var state)) return;
+        try
+        {
+            if (state.Dragging)
+            {
+                e.Handled = true;
+                // v0.17.0：甩动惯性 —— 快速滑动后内容依速度滑行减速（UWP 手感）。
+                // SmoothScroll 指数逼近目标，可被任何用户滚动立即打断。
+                var v = state.VelocityPxPerMs;
+                if (Math.Abs(v) > 0.25)
+                    SmoothScroll.ScrollTo(state.Viewer, state.Viewer.VerticalOffset + v * 320);
+            }
+            if (ReferenceEquals(e.TouchDevice.Captured, state.Pane))
+                state.Pane.ReleaseTouchCapture(e.TouchDevice);
+        }
+        catch { }
+        finally { _sidebarDrags.Remove(e.TouchDevice.Id); }
+    }
+
+    private static void ClearSidebarTouches(UIElement pane)
+    {
+        foreach (var id in _sidebarDrags.Where(kv => ReferenceEquals(kv.Value.Pane, pane))
+                     .Select(kv => kv.Key).ToArray())
+            _sidebarDrags.Remove(id);
+    }
+
+    private static void DisableNativeSidebarPanning(
+        DependencyObject node, Func<DependencyObject?, bool>? isExcluded)
+    {
+        if (isExcluded?.Invoke(node) == true) return;
+        if (node is ScrollViewer sv) sv.PanningMode = PanningMode.None;
+        if (node is not System.Windows.Media.Visual
+            and not System.Windows.Media.Media3D.Visual3D) return;
+        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(node);
+        for (var i = 0; i < count; i++)
+            DisableNativeSidebarPanning(
+                System.Windows.Media.VisualTreeHelper.GetChild(node, i), isExcluded);
+    }
+
     public static void Enable()
     {
         if (_enabled) return; // 幂等：类处理器重复注册会双触发

@@ -71,7 +71,7 @@ public static class InstanceDetailWindow
         // 状态徽章
         var badge = new Border
         {
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = App.ThemedCornerRadius(4),
             Padding = new Thickness(10, 2, 10, 3),
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 6, 0, 12),

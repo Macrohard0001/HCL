@@ -2762,12 +2762,12 @@ try
         metroMainXaml.Contains("JournalOwnership=\"OwnsJournal\"")
         && !metroMainXaml.Contains("JournalOwnership=\"Owns\""));
     // ===== v0.15.13：Metro 标题栏 Win10 化 + 导航强调条 =====
-    Check("v0.15.13：Metro 标题栏正常大小写 + 白底黑字跟随主题（灰底白大写出厂默认已废）",
-        metroMainXaml.Contains("TitleCharacterCasing=\"Normal\"")
-        && metroMainXaml.Contains("TitleBarHeight=\"32\"")
-        && metroMainXaml.Contains("WindowTitleBrush=\"{DynamicResource ApplicationBackgroundBrush}\"")
-        && metroMainXaml.Contains("NonActiveWindowTitleBrush=\"{DynamicResource ApplicationBackgroundBrush}\"")
-        && metroMainXaml.Contains("TitleForeground=\"{DynamicResource TextFillColorPrimaryBrush}\""));
+    // v0.17.0：主窗口保留 MahApps 原生标题栏（隐藏图标），弹窗走 FluentDialog.ApplyMetroChrome 自绘
+    var fluentDialogCs = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Services", "FluentDialog.cs")));
+    Check("v0.17.0：Metro 标题栏接管（ShowIconOnTitleBar=False + 弹窗自绘 CaptionButton + DragMove）",
+        metroMainXaml.Contains("ShowIconOnTitleBar=\"False\"")
+        && fluentDialogCs.Contains("CreateCaptionButton")
+        && fluentDialogCs.Contains("DragMove"));
     Check("v0.15.13：导航选中项 Win10 式强调条（3px 经典蓝圆头竖条）",
         metroMainXaml.Contains("x:Name=\"SelPill\"")
         && metroMainXaml.Contains("Background=\"{DynamicResource SystemAccentColorBrush}\""));
@@ -2918,9 +2918,10 @@ try
         && metroDark.Contains("CardBackgroundFillColorDefault\" Color=\"#FF2B2B2B\"")
         && metroMain.Contains("PaneBorder\" Grid.Column=\"0\" Width=\"224\""));
     // ===== v0.16.12：Metro 交互死局根治 + 侧栏滚轮直连 =====
-    Check("v0.16.12：侧栏滚轮直连 —— PaneBorder.PreviewMouseWheel 手动滚 PaneScroll + 全局兜底让位",
+    Check("v0.16.12：侧栏滚轮直连 —— PaneBorder.PreviewMouseWheel 统一助手滚动 + 全局兜底让位",
         metroMainCs.Contains("PaneBorder.PreviewMouseWheel")
-        && metroMainCs.Contains("PaneScroll.ScrollToVerticalOffset")
+        && metroMainCs.Contains("App.ScrollSidebarByWheel(PaneScroll")
+        && appText.Contains("sv.ScrollToVerticalOffset(target)")
         && appText.Contains("if (e.Handled) return;"));
     Check("v0.16.12：全局滚轮 any-delta —— 移除 ±120 整格过滤（高分辨率滚轮 / 精密触控板）",
         appText.Contains("if (e.Delta == 0) return;")
@@ -3598,10 +3599,14 @@ try
     Check("ToolHostWindow：独立窗口宿主（880×660 FluentWindow + 居中 owner）",
         toolHost.Contains("FluentWindow") && toolHost.Contains("WindowStartupLocation.CenterOwner"));
 
-    // --- Metro v0.16.7：Win10 蓝 accent + 窗控无框 + 导航选中蓝 ---
+    // --- Metro v0.16.7：Win10 蓝 accent + 窗控无框 + 导航选中指示条 ---
     var win10_38 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Win10Controls.xaml")));
     var skinL38 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "MetroSkin.Light.xaml")));
     var skinD38 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "MetroSkin.Dark.xaml")));
+    var metroWinXaml = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MetroMainWindow.xaml")));
+    var metroWinCs = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MetroMainWindow.xaml.cs")));
+    var fluentDialogCs36 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Services", "FluentDialog.cs")));
+    var appSrc38 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "App.xaml.cs")));
     Check("Metro：standard Button 隐式样式 = Win10 扁平无框（窗控钮默认态不再落 Win11 描边样式）",
         win10_38.Contains("<Style TargetType=\"Button\">")
         && win10_38.Contains("<Setter Property=\"BorderThickness\" Value=\"0\" />")
@@ -3610,16 +3615,17 @@ try
         skinL38.Contains("AccentFillColorDefaultBrush") && skinD38.Contains("AccentFillColorDefaultBrush")
         && skinL38.Contains("AccentControlElevationBorderBrush") && skinD38.Contains("AccentControlElevationBorderBrush")
         && skinL38.Contains("AccentTextFillColorPrimaryBrush") && skinD38.Contains("AccentTextFillColorPrimaryBrush"));
-    Check("Metro：导航选中项经典蓝底（浅 CCE4F7 / 深 3A4E63）",
-        skinL38.Contains("NavItemSelectedBackground\" Color=\"#FFCCE4F7\"")
-        && skinD38.Contains("NavItemSelectedBackground\" Color=\"#FF3A4E63\""));
-    var metroWinXaml = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MetroMainWindow.xaml")));
-    var metroWinCs = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MetroMainWindow.xaml.cs")));
-    var appSrc38 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "App.xaml.cs")));
-    Check("Metro：窗控钮 Light/Dark 变体同步（SyncWindowButtonsTheme + App.MetroVariantChanged 广播）",
-        metroWinXaml.Contains("NavItemSelectedBackground")
-        && metroWinCs.Contains("SyncWindowButtonsTheme") && metroWinCs.Contains("WindowButtonCommands.Theme")
-        && appSrc38.Contains("MetroVariantChanged") && appSrc38.Contains("CurrentDarkVariant"));
+    // Win10《设置》式导航：中性选中底 + 经典蓝指示条（取代早期整项蓝底）。
+    Check("Metro：导航选中项中性底（浅 E5E5E5 / 深 3A3A3A）+ 经典蓝指示条",
+        skinL38.Contains("NavItemSelectedBackground\" Color=\"#FFE5E5E5\"")
+        && skinD38.Contains("NavItemSelectedBackground\" Color=\"#FF3A3A3A\"")
+        && metroWinXaml.Contains("x:Name=\"SelPill\"")
+        && metroWinXaml.Contains("Background=\"{DynamicResource SystemAccentColorBrush}\""));
+    // v0.17.0：窗控钮统一走 FluentDialog.ApplyMetroChrome 自绘（min/max/close + close 红 #E81123）
+    Check("Metro：自绘窗控钮（min/max/close 三钮 + close 红 #E81123 + DragMove）",
+        fluentDialogCs36.Contains("TitleBarMinimizeButton") && fluentDialogCs36.Contains("TitleBarMaximizeButton")
+        && fluentDialogCs36.Contains("TitleBarCloseButton") && fluentDialogCs36.Contains("DragMove")
+        && metroWinXaml.Contains("ShowIconOnTitleBar=\"False\""));
 
     // --- 双语词条成对（v0.16.7 新增键） ---
     var zh38 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.zh-CN.xaml")));
@@ -4282,7 +4288,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.16.20", csproj43.Contains("<Version>0.16.20</Version>"));
+    Check("版本号升至 0.17.0", csproj43.Contains("<Version>0.17.0</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4302,9 +4308,28 @@ try
         Check("44.4 seed0 (0,64,0) = river(7)（getBiomeAt 对照基准）",
             engine.BiomeAt(0, 64, 0) == 7);
 
-        // ③ 结构定位：seed 12345 周边应有村庄（Village=4）
-        var villages = CubiomesEngine.FindStructures(4, engine.McVersion, 12345, -4, 4);
-        Check("44.5 seed12345 ±4 区域村庄定位非空", villages.Count > 0);
+        // ③ 结构定位（v0.16.21：类型枚举修正 Village=5 + 可行性过滤）：seed 12345 周边应有村庄
+        var villages = engine.FindStructures(5, -4, 4);
+        Check("44.5 seed12345 ±4 区域村庄定位非空（Village=5 + 可行性过滤）", villages.Count > 0);
+
+        // ⑥ 出生点（v0.16.21 getSpawn）
+        var spawn = engine.Spawn();
+        Check("44.9 出生点定位（getSpawn 返回有限坐标）",
+            Math.Abs(spawn.X) < 100000 && Math.Abs(spawn.Z) < 100000);
+
+        // ⑦ 下界 / 末地引擎 + 调色板（v0.16.21 id 修正：170=灵魂沙峡谷 42=末地高地）
+        using var nether = CubiomesEngine.Create("1.21", 0, dim: CubiomesEngine.DimNether);
+        var nGrid = nether!.GenBiomeGrid(4, 0, 64, 0, 4, 4);
+        Check("44.10 下界引擎网格生成（维度 -1）", nether.Dimension == CubiomesEngine.DimNether && nGrid.All(g => g >= -1));
+        Check("44.11 下界 / 末地调色板齐全",
+            BiomePalette.Name(170) == "灵魂沙峡谷" && BiomePalette.Name(173) == "玄武岩三角洲"
+            && BiomePalette.Name(42) == "末地高地" && BiomePalette.Name(40) == "末地小岛");
+        // ⑧ 结构目录对齐 wkd.gg（主世界 16 / 下界 3 / 末地 1，Village=5 不再错位）
+        Check("44.12 结构目录（主世界 16 / 下界 3 / 末地 1，枚举值修正）",
+            HmStructures.Overworld.Length == 16 && HmStructures.Nether.Length == 3
+            && HmStructures.End.Length == 1
+            && HmStructures.Overworld[0].Type == 5
+            && HmStructures.Nether.Any(s => s.Type == 18) && HmStructures.End[0].Type == 20);
 
         // ④ 网格与单点一致性：网格 (0,64,0) 首格 == 单点查询
         Check("44.6 网格首格与单点查询一致", grid[0] == engine.BiomeAt(0, 64, 0));
@@ -4468,6 +4493,110 @@ try
     Check("48.3 设备码端点接受默认 client_id（device_code 非空）", !string.IsNullOrEmpty(dc.DeviceCode));
 }
 catch (Exception ex) { Check("第 48 节 v0.16.20（微软登录开箱即用）", false, ex.Message); }
+
+// ==================== 第 49 节 v0.16.21：Metro 主题修复 + 工具窗独立化（静态扫描） ====================
+try
+{
+    // ① Metro 换骨层必须覆盖页面用到的全部 ui: 控件类型（此前 ProgressRing/NumberBox/
+    //    PasswordBox 落 Win11 残留模板 = 不可用根因）
+    var win10 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Win10Controls.xaml")));
+    var viewsDir49 = Path.GetFullPath(Path.Combine(
+        RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")),
+        "..", "Views"));
+    var uiTypes = new HashSet<string>();
+    foreach (var f in Directory.GetFiles(viewsDir49, "*.xaml", SearchOption.AllDirectories))
+    {
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(
+            File.ReadAllText(f), @"<ui:(\w+)"))
+            uiTypes.Add(m.Groups[1].Value);
+    }
+    // SymbolIcon/TitleBar/FluentWindow 走 Wpf.Ui generic 模板，无须换骨
+    uiTypes.ExceptWith(new[] { "SymbolIcon", "TitleBar", "FluentWindow" });
+    var missing = uiTypes.Where(t => !win10.Contains($"TargetType=\"{t}\"")
+        && !win10.Contains($"TargetType=\"ui:{t}\"")).ToList();
+    Check("49.1 Win10Controls 覆盖 Views 全部 ui: 控件类型（含 ProgressRing/NumberBox/PasswordBox）",
+        missing.Count == 0, "缺失: " + string.Join(",", missing));
+
+    // ② Metro 主窗口标题栏（v0.17.0：ShowIconOnTitleBar=False + 弹窗自绘 CaptionButton + DragMove）
+    var metroXaml = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MetroMainWindow.xaml")));
+    var metroCs = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MetroMainWindow.xaml.cs")));
+    var fluentDialogCs49 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Services", "FluentDialog.cs")));
+    Check("49.2 Metro 标题栏（ShowIconOnTitleBar=False + ApplyMetroChrome 自绘窗控 + DragMove）",
+        metroXaml.Contains("ShowIconOnTitleBar=\"False\"")
+        && fluentDialogCs49.Contains("ApplyMetroChrome")
+        && fluentDialogCs49.Contains("CreateCaptionButton") && fluentDialogCs49.Contains("DragMove")
+        && fluentDialogCs49.Contains("IsCaptionButton"));
+
+    // ③ 工具窗独立化（不强制 Owner）+ 速通箱置顶 + 世界探索器 wkd.gg 对齐元素
+    var hostCs = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "ToolHostWindow.cs")));
+    Check("49.3 工具窗独立（CenterScreen + ShowInTaskbar，Owner 仅 forceChild）",
+        hostCs.Contains("WindowStartupLocation.CenterScreen") && hostCs.Contains("ShowInTaskbar = !forceChild")
+        && hostCs.Contains("forceChild"));
+    var seedXaml49 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SeedMapTool.xaml")));
+    var seedCs49 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SeedMapTool.xaml.cs")));
+    Check("49.4 世界探索器 wkd.gg 对齐（三维度 + Y 滑条 + 结构开关 + 出生点 + 定位最近 + 水印导出）",
+        seedXaml49.Contains("RbNether") && seedXaml49.Contains("RbEnd") && seedXaml49.Contains("SldY")
+        && seedXaml49.Contains("ChkSpawn") && seedXaml49.Contains("CbFindType")
+        && seedCs49.Contains("FindNearestStructure") && seedCs49.Contains("水印"));
+    var speedXaml49 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SpeedrunTool.xaml")));
+    var speedCs49 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SpeedrunTool.xaml.cs")));
+    Check("49.5 速通工具箱紧凑化 + 置顶开关",
+        speedXaml49.Contains("BtnPin") && speedCs49.Contains("win.Topmost = !win.Topmost"));
+    // ④ native 胶水层提供可行结构 + 出生点导出
+    var glue = File.ReadAllText(RepoFile(Path.Combine("native", "hm_glue.c")));
+    Check("49.6 native 胶水层扩展（hm_structure_v 可行性过滤 + hm_spawn）",
+        glue.Contains("isViableStructurePos") && glue.Contains("hm_spawn") && glue.Contains("getSpawn"));
+}
+catch (Exception ex) { Check("第 49 节 v0.16.21（Metro 修复 + 工具窗独立化）", false, ex.Message); }
+
+// ==================== 第 50 节 v0.16.22：wkd.gg 世界探索器分享链接互通 ====================
+try
+{
+    // ① 官方样例（app.js 生成的真实链接）：seed 0 · Java 26.3 · 主世界 · Y=256
+    var official = "https://wkd.gg/minecraft/world-explorer/?s=1.WgQyNi4zAACABOTwHJDrDoDwhdosAAEdAQIDBAUGBwgJCgsMDQ4PEBESExQVFxkfICEiIyQ";
+    var p1 = WkdShareLink.TryParse(official);
+    Check("wkd 链接：官方样例解析（seed/版本/维度/Y）",
+        p1 is { } a && a.Seed == 0 && a.Version == "26.3" && a.Dimension == 0 && a.Y == 256);
+
+    // ② 自建链接回环：负种子 / 下界 / 负 Y
+    var built = WkdShareLink.Build(-123456789, "1.21.4", -1, -40);
+    var p2 = WkdShareLink.TryParse(built);
+    Check("wkd 链接：自建链接回环（负种子 / 下界 / 负 Y）",
+        built.StartsWith("https://wkd.gg/minecraft/world-explorer/?s=1.")
+        && p2 is { } b && b.Seed == -123456789 && b.Version == "1.21.4" && b.Dimension == -1 && b.Y == -40);
+
+    // ③ 非法输入不炸：裸数字种子 / 垃圾串 / 空
+    Check("wkd 链接：非法输入一律返回 null（不抛异常）",
+        WkdShareLink.TryParse("12345") is null
+        && WkdShareLink.TryParse("1.") is null
+        && WkdShareLink.TryParse("随便什么") is null
+        && WkdShareLink.TryParse("") is null);
+
+    // ④ 网页探索器资产：本地 Explorer.html + cubiomes-wasm 完整入库（WebView2 渲染）
+    var repo = AppContext.BaseDirectory;
+    for (var i = 0; i < 8 && !File.Exists(Path.Combine(repo, "src", "HardmacroCraft", "HardmacroCraft.csproj")); i++)
+        repo = Path.GetDirectoryName(repo)!;
+    var webDir = Path.Combine(repo, "src", "HardmacroCraft", "Assets", "Web");
+    var explorerHtml = Path.Combine(webDir, "Explorer.html");
+    var wasmBin = Path.Combine(webDir, "explorer.wasm");
+    Check("网页探索器：Explorer.html + wasm 资产齐备",
+        File.Exists(explorerHtml) && File.Exists(Path.Combine(webDir, "explorer.js"))
+        && File.Exists(wasmBin) && new FileInfo(wasmBin).Length > 100_000);
+    var html = File.ReadAllText(explorerHtml);
+    Check("网页探索器：wkd 链接互通 + 交互齐备（点击高亮/结构开关/Y滑条/三维度/分享）",
+        html.Contains("parseWkdLink") && html.Contains("buildWkdLink")
+        && html.Contains("explorer.js")
+        && html.Contains("biomeBmp") && html.Contains("structurePanel") && html.Contains("ySlider")
+        && html.Contains("data-dim=\"-1\"") && html.Contains("btnShare"));
+    var csprojWeb = File.ReadAllText(Path.Combine(repo, "src", "HardmacroCraft", "HardmacroCraft.csproj"));
+    Check("网页探索器：WebView2 包 + Web 资产复制 + 虚拟域名映射",
+        csprojWeb.Contains("Microsoft.Web.WebView2") && csprojWeb.Contains("Assets\\Web\\**\\*"));
+    var smCs = File.ReadAllText(Path.Combine(repo, "src", "HardmacroCraft", "Views", "Tools", "SeedMapTool.xaml.cs"));
+    Check("网页探索器：C# 宿主接线（虚拟域名 hcl.web + URL 参数预填）",
+        smCs.Contains("SetVirtualHostNameToFolderMapping") && smCs.Contains("hcl.web")
+        && smCs.Contains("Explorer.html?seed="));
+}
+catch (Exception ex) { Check("第 50 节 v0.16.22（wkd.gg 链接互通）", false, ex.Message); }
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");

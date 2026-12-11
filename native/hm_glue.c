@@ -16,6 +16,14 @@ HM_EXPORT void hm_setup(void *g, int mc, uint32_t flags, int dim, uint64_t seed)
     applySeed((Generator *)g, dim, seed);
 }
 
+// wasm/JS 变体（v0.16.22）：JS 侧无法直接传 uint64，用高低 32 位拆分。
+// hi 为无符号高位（JS 侧 BigInt.asUintN(64, seed) >> 32n 取得）。
+HM_EXPORT void hm_setup2(void *g, int mc, uint32_t flags, int dim, uint32_t lo, uint32_t hi)
+{
+    setupGenerator((Generator *)g, mc, flags);
+    applySeed((Generator *)g, dim, ((uint64_t)hi << 32) | (uint64_t)lo);
+}
+
 // 生成一个 scale 缩放级别下 (x,z) 起 w*h 的生物群系网格（y=块坐标高度层）
 // out 长度必须 >= w*h。返回 0 成功。
 HM_EXPORT int hm_gen_grid(void *g, int scale, int x, int y, int z, int w, int h, int *out)
@@ -48,6 +56,28 @@ HM_EXPORT int hm_structure_pos(int type, int mc, uint64_t seed, int regX, int re
     if (p.x == 0 && p.z == 0) return 1; // 部分类型用空位表示无
     *outX = p.x; *outZ = p.z;
     return 0;
+}
+
+// 结构定位（v0.16.21：结构可行性过滤版）——给定结构类型与区域坐标，
+// getStructurePos 输出位置后再用 isViableStructurePos 做生物群系可行性检查
+//（村庄/哨塔/下界要塞等实际生成条件），与游戏真实生成一致（对齐 wkd.gg）。
+// 返回：0 = 有效位置（输出）；1 = 该区域无生成 / 不可行；2 = 引擎内部错误。
+HM_EXPORT int hm_structure_v(void *g, int type, int regX, int regZ, int *outX, int *outZ)
+{
+    Generator *gen = (Generator *)g;
+    Pos p;
+    if (!getStructurePos(type, gen->mc, gen->seed, regX, regZ, &p)) return 2;
+    if (p.x == 0 && p.z == 0) return 1; // 部分类型用空位表示无
+    if (!isViableStructurePos(type, gen, p.x, p.z, 0)) return 1;
+    *outX = p.x; *outZ = p.z;
+    return 0;
+}
+
+// 出生点（v0.16.21）：getSpawn —— 主世界生成器（dim=0）下返回世界出生点方块坐标
+HM_EXPORT void hm_spawn(void *g, int *outX, int *outZ)
+{
+    Pos p = getSpawn((Generator *)g);
+    *outX = p.x; *outZ = p.z;
 }
 
 // 版本字符串（如 "1.21"、"1.18.2"）→ cubiomes 内部版本枚举（str2mc）；失败 -1

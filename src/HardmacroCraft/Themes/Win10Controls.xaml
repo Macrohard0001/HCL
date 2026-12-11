@@ -88,6 +88,40 @@
         </Setter>
     </Style>
 
+    <Style x:Key="Win10.ContentButton" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="0"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" RecognizesAccessKey="True" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ButtonBorderBrushPointerOver}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonBackgroundPressed}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ButtonBorderBrushPressed}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonBackgroundDisabled}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="ui:Button">
         <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
@@ -188,10 +222,14 @@
                 CornerRadius="0" SnapsToDevicePixels="True">
             <Grid>
                 <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
-                              VerticalAlignment="Stretch" Focusable="False" />
+                              VerticalAlignment="Stretch"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                              Focusable="False" />
                 <TextBlock x:Name="Placeholder" Text="{TemplateBinding PlaceholderText}"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                           Margin="{TemplateBinding Padding}" VerticalAlignment="Top" TextWrapping="NoWrap"
+                           Margin="{TemplateBinding Padding}"
+                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                           TextWrapping="NoWrap"
                            IsHitTestVisible="False" Visibility="Collapsed" />
             </Grid>
         </Border>
@@ -225,7 +263,13 @@
         <Setter Property="FontFamily" Value="Microsoft YaHei UI, Microsoft YaHei, Segoe UI" />
         <Setter Property="SelectionBrush" Value="{DynamicResource SystemAccentColorBrush}" />
         <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template" Value="{StaticResource Win10.UITextBox.Template}" />
+        <Style.Triggers>
+            <Trigger Property="AcceptsReturn" Value="True">
+                <Setter Property="VerticalContentAlignment" Value="Top" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style TargetType="TextBox">
@@ -237,6 +281,7 @@
         <Setter Property="FontFamily" Value="Microsoft YaHei UI, Microsoft YaHei, Segoe UI" />
         <Setter Property="SelectionBrush" Value="{DynamicResource SystemAccentColorBrush}" />
         <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
@@ -244,7 +289,9 @@
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="0"
                             SnapsToDevicePixels="True">
-                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False" />
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      Focusable="False" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -265,6 +312,11 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="AcceptsReturn" Value="True">
+                <Setter Property="VerticalContentAlignment" Value="Top" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ================= CheckBox / RadioButton（16 处） ================= -->
@@ -534,6 +586,15 @@
         </Setter>
     </Style>
 
+    <Style x:Key="HmListBox" TargetType="ListBox">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource HmListItem}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+    </Style>
+
     <!-- ================= v0.16.2：ComboBoxItem（47 处下拉项 —— 换骨层此前漏铸，暗色下系统黑字/高亮蓝）
          v0.16.6：对齐 Win10 下拉项规格 —— 悬停灰、键盘高亮同悬停、选中=强调蓝实底白字。 -->
     <Style TargetType="ComboBoxItem">
@@ -772,52 +833,118 @@
         </Style.Triggers>
     </Style>
 
-    <!-- Win10 滑杆：4px 轨道（左段经典蓝）+ 14×14 方角蓝拇指 -->
+    <!-- Win10 滑杆：完整灰色轨道 + 经典蓝已填充段 + 14×14 视觉拇指。
+         视觉拇指外保留 22×28 透明命中区，兼顾鼠标和触摸；水平/垂直模板分开，
+         避免单模板把横向 Track 当成竖向布局。 -->
+    <ControlTemplate x:Key="Win10.Slider.Thumb.Template" TargetType="Thumb">
+        <Grid Background="Transparent">
+            <Border x:Name="Bd" Width="14" Height="14"
+                    Background="{TemplateBinding Foreground}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    SnapsToDevicePixels="True" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background"
+                        Value="{DynamicResource AccentButtonBackgroundPointerOver}" />
+            </Trigger>
+            <Trigger Property="IsDragging" Value="True">
+                <Setter TargetName="Bd" Property="Background"
+                        Value="{DynamicResource AccentButtonBackgroundPressed}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="Win10.Slider.Horizontal.Template" TargetType="Slider">
+        <Grid MinHeight="28" Background="Transparent">
+            <Border Height="4" VerticalAlignment="Center"
+                    Background="{DynamicResource ScrollBarThumbBackground}"
+                    SnapsToDevicePixels="True" />
+            <Track x:Name="PART_Track" Orientation="Horizontal"
+                   IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
+                   VerticalAlignment="Center">
+                <Track.DecreaseRepeatButton>
+                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False"
+                                  Foreground="{TemplateBinding Foreground}">
+                        <RepeatButton.Template>
+                            <ControlTemplate TargetType="RepeatButton">
+                                <Grid Background="Transparent">
+                                    <Border Height="4" VerticalAlignment="Center"
+                                            Background="{TemplateBinding Foreground}"
+                                            SnapsToDevicePixels="True" />
+                                </Grid>
+                            </ControlTemplate>
+                        </RepeatButton.Template>
+                    </RepeatButton>
+                </Track.DecreaseRepeatButton>
+                <Track.IncreaseRepeatButton>
+                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Focusable="False">
+                        <RepeatButton.Template>
+                            <ControlTemplate TargetType="RepeatButton">
+                                <Grid Background="Transparent" />
+                            </ControlTemplate>
+                        </RepeatButton.Template>
+                    </RepeatButton>
+                </Track.IncreaseRepeatButton>
+                <Track.Thumb>
+                    <Thumb Width="22" Height="28" Focusable="False"
+                           Foreground="{TemplateBinding Foreground}"
+                           Template="{StaticResource Win10.Slider.Thumb.Template}" />
+                </Track.Thumb>
+            </Track>
+        </Grid>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="Win10.Slider.Vertical.Template" TargetType="Slider">
+        <Grid MinWidth="28" Background="Transparent">
+            <Border Width="4" HorizontalAlignment="Center"
+                    Background="{DynamicResource ScrollBarThumbBackground}"
+                    SnapsToDevicePixels="True" />
+            <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True"
+                   HorizontalAlignment="Center">
+                <Track.DecreaseRepeatButton>
+                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False"
+                                  Foreground="{TemplateBinding Foreground}">
+                        <RepeatButton.Template>
+                            <ControlTemplate TargetType="RepeatButton">
+                                <Grid Background="Transparent">
+                                    <Border Width="4" HorizontalAlignment="Center"
+                                            Background="{TemplateBinding Foreground}"
+                                            SnapsToDevicePixels="True" />
+                                </Grid>
+                            </ControlTemplate>
+                        </RepeatButton.Template>
+                    </RepeatButton>
+                </Track.DecreaseRepeatButton>
+                <Track.IncreaseRepeatButton>
+                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Focusable="False">
+                        <RepeatButton.Template>
+                            <ControlTemplate TargetType="RepeatButton">
+                                <Grid Background="Transparent" />
+                            </ControlTemplate>
+                        </RepeatButton.Template>
+                    </RepeatButton>
+                </Track.IncreaseRepeatButton>
+                <Track.Thumb>
+                    <Thumb Width="28" Height="22" Focusable="False"
+                           Foreground="{TemplateBinding Foreground}"
+                           Template="{StaticResource Win10.Slider.Thumb.Template}" />
+                </Track.Thumb>
+            </Track>
+        </Grid>
+    </ControlTemplate>
+
     <Style TargetType="Slider">
         <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorBrush}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Slider">
-                    <Grid VerticalAlignment="Center">
-                        <Track x:Name="PART_Track">
-                            <Track.DecreaseRepeatButton>
-                                <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
-                                    <RepeatButton.Template>
-                                        <ControlTemplate TargetType="RepeatButton">
-                                            <Border Height="4" Background="Transparent" />
-                                        </ControlTemplate>
-                                    </RepeatButton.Template>
-                                </RepeatButton>
-                            </Track.DecreaseRepeatButton>
-                            <Track.IncreaseRepeatButton>
-                                <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Focusable="False">
-                                    <RepeatButton.Template>
-                                        <ControlTemplate TargetType="RepeatButton">
-                                            <Border Background="Transparent" />
-                                        </ControlTemplate>
-                                    </RepeatButton.Template>
-                                </RepeatButton>
-                            </Track.IncreaseRepeatButton>
-                            <Track.Thumb>
-                                <Thumb Focusable="False" Width="14" Height="14">
-                                    <Thumb.Template>
-                                        <ControlTemplate TargetType="Thumb">
-                                            <Border x:Name="Bd" Background="{TemplateBinding Foreground}" />
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="Bd" Property="Opacity" Value="0.82" />
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Thumb.Template>
-                                </Thumb>
-                            </Track.Thumb>
-                        </Track>
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Template" Value="{StaticResource Win10.Slider.Horizontal.Template}" />
         <Style.Triggers>
+            <Trigger Property="Orientation" Value="Vertical">
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="MinWidth" Value="28" />
+                <Setter Property="Template" Value="{StaticResource Win10.Slider.Vertical.Template}" />
+            </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Opacity" Value="0.4" />
             </Trigger>
@@ -854,7 +981,7 @@
                         <Thumb.Template>
                             <ControlTemplate TargetType="Thumb">
                                 <Border x:Name="ThumbBd" Background="{DynamicResource ScrollBarThumbBackground}"
-                                        Margin="3,0" MinHeight="24" />
+                                        Margin="1,0" MinHeight="24" CornerRadius="0" />
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="ThumbBd" Property="Background" Value="{DynamicResource ScrollBarThumbHover}" />
@@ -897,7 +1024,7 @@
                         <Thumb.Template>
                             <ControlTemplate TargetType="Thumb">
                                 <Border x:Name="ThumbBd" Background="{DynamicResource ScrollBarThumbBackground}"
-                                        Margin="0,3" MinWidth="24" />
+                                        Margin="0,1" MinWidth="24" CornerRadius="0" />
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="ThumbBd" Property="Background" Value="{DynamicResource ScrollBarThumbHover}" />
@@ -915,7 +1042,7 @@
     </ControlTemplate>
 
     <Style TargetType="ScrollBar">
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{DynamicResource ScrollBarTrackBackground}" />
         <Setter Property="Width" Value="12" />
         <Setter Property="MinWidth" Value="12" />
         <Setter Property="Template" Value="{StaticResource Win10.ScrollBar.Vertical}" />
@@ -930,21 +1057,279 @@
         </Style.Triggers>
     </Style>
     <!-- ================= v0.16.1：ui:NumberBox / ui:PasswordBox 换色（不重模板，色随 Win10 变体） ================= -->
+    <!-- ================= v0.16.21：Metro 主题缺失控件补全 =================
+         此前 ui:ProgressRing（6 处）只有 Win11 模板色键（ProgressRingForegroundThemeBrush
+         等），Metro 变体下解析不到画刷 → 圈环不可见；ui:NumberBox（4 处）内层 spin/clear
+         按钮依赖 Win11 色键 → 按钮不可见/不可用；ui:PasswordBox 同理。本节按 Win10
+         规格补铸：方角 1px 描边、色键全部走 MetroSkin/Metro 已有键或写死 Win10 色。 -->
+
+    <!-- ui:ProgressRing：保留 Wpf.Ui 模板（含 indeterminate 旋转动画），只把画刷
+         换成 Metro 变体已有键（模板依赖的 ProgressThicknessConverter 在其原字典内解析）。 -->
+    <Style TargetType="ui:ProgressRing">
+        <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorBrush}" />
+        <Setter Property="CoverRingStroke" Value="{DynamicResource ControlStrokeColorSecondaryBrush}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+    <!-- ui:NumberBox：Win10 规格 —— 描边文本框 + 右侧 clear / 上 / 下按钮。
+         模板件名契约（NumberBox.OnApplyTemplate）：PART_ContentHost、PART_ClearButton、
+         PART_InlineIncrementButton、PART_InlineDecrementButton（Click 由控件订阅）。 -->
+    <ControlTemplate x:Key="Win10.NumberBox.SpinButton.Template" TargetType="RepeatButton">
+        <Border Background="Transparent" SnapsToDevicePixels="True">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+    </ControlTemplate>
+
     <Style TargetType="ui:NumberBox">
         <Setter Property="Background" Value="{DynamicResource TextBoxBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="6,4" />
         <Setter Property="SelectionBrush" Value="{DynamicResource SystemAccentColorBrush}" />
         <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="FontFamily" Value="Microsoft YaHei UI, Microsoft YaHei, Segoe UI" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ui:NumberBox">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="0" SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Grid.Column="0" Margin="{TemplateBinding Padding}">
+                                <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                                              VerticalAlignment="Stretch" />
+                                <TextBlock x:Name="Placeholder" Text="{TemplateBinding PlaceholderText}"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           VerticalAlignment="Top" TextWrapping="NoWrap"
+                                           IsHitTestVisible="False" Visibility="Collapsed" />
+                            </Grid>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch"
+                                        Margin="0,2,2,2">
+                                <Button x:Name="PART_ClearButton" Width="24" Height="24" Margin="0,0,2,0"
+                                        Focusable="False" Background="Transparent" BorderThickness="0">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Cb" Background="Transparent">
+                                                <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Cb" Property="Background"
+                                                            Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                                <RepeatButton x:Name="PART_InlineIncrementButton" Width="24" Height="24"
+                                              Focusable="False" ClickMode="Press" Delay="350" Interval="120"
+                                              Template="{StaticResource Win10.NumberBox.SpinButton.Template}">
+                                    <TextBlock Text="&#xE70E;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </RepeatButton>
+                                <RepeatButton x:Name="PART_InlineDecrementButton" Width="24" Height="24"
+                                              Focusable="False" ClickMode="Press" Delay="350" Interval="120"
+                                              Template="{StaticResource Win10.NumberBox.SpinButton.Template}">
+                                    <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </RepeatButton>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrushPointerOver}" />
+                        </Trigger>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrushFocused}" />
+                        </Trigger>
+                        <Trigger Property="IsReadOnly" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TextBoxBackgroundDisabled}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TextBoxBackgroundDisabled}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
+    <!-- 密码框小图标按钮模板（图标内容来自外层 namescope，保证 IsPasswordRevealed 触发器可达） -->
+    <ControlTemplate x:Key="Win10.PasswordBox.IconButton.Template" TargetType="Button">
+        <Border x:Name="Cb" Background="Transparent">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Cb" Property="Background"
+                        Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- ui:PasswordBox：Win10 规格。clear / reveal 走 TemplateButtonCommand 契约
+         （CommandParameter="clear" / "reveal"，IsPasswordRevealed 切换眼睛图标）。 -->
     <Style TargetType="ui:PasswordBox">
         <Setter Property="Background" Value="{DynamicResource TextBoxBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="6,4" />
         <Setter Property="SelectionBrush" Value="{DynamicResource SystemAccentColorBrush}" />
         <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="FontFamily" Value="Microsoft YaHei UI, Microsoft YaHei, Segoe UI" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ui:PasswordBox">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="0" SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ScrollViewer x:Name="PART_ContentHost" Grid.Column="0"
+                                          Margin="{TemplateBinding Padding}" Focusable="False" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,2,2,2">
+                                <Button x:Name="PART_ClearButton" Width="24" Height="24" Margin="0,0,2,0"
+                                        Focusable="False" Background="Transparent" BorderThickness="0"
+                                        Template="{StaticResource Win10.PasswordBox.IconButton.Template}"
+                                        Command="{Binding Path=TemplateButtonCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                        CommandParameter="clear">
+                                    <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </Button>
+                                <Button x:Name="RevealButton" Width="24" Height="24" Focusable="False"
+                                        Background="Transparent" BorderThickness="0"
+                                        Template="{StaticResource Win10.PasswordBox.IconButton.Template}"
+                                        Command="{Binding Path=TemplateButtonCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                        CommandParameter="reveal">
+                                    <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock x:Name="Eye" Text="&#xE7B3;" FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock x:Name="EyeOff" Text="&#xED1A;" FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Visibility="Collapsed" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrushPointerOver}" />
+                        </Trigger>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrushFocused}" />
+                        </Trigger>
+                        <Trigger Property="IsPasswordRevealed" Value="True">
+                            <Setter TargetName="Eye" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="EyeOff" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="ClearButtonEnabled" Value="False">
+                            <Setter TargetName="PART_ClearButton" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="RevealButtonEnabled" Value="False">
+                            <Setter TargetName="RevealButton" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TextBoxBackgroundDisabled}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 标准 PasswordBox（防御性兜底：页面若有裸用，保证 Win10 形状与可用性） -->
+    <Style TargetType="PasswordBox">
+        <Setter Property="Background" Value="{DynamicResource TextBoxBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="6,4" />
+        <Setter Property="FontFamily" Value="Microsoft YaHei UI, Microsoft YaHei, Segoe UI" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource SystemAccentColorBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="0" SnapsToDevicePixels="True">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrushPointerOver}" />
+                        </Trigger>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrushFocused}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TextBoxBackgroundDisabled}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 标准 ToggleButton（页面内联模板之外若有裸用，保证 Win10 形状；
+         现有页面模板全部自带 Template，不受隐式样式影响 —— 带 Template 的控件优先用自身的） -->
+    <Style TargetType="ToggleButton">
+        <Setter Property="Background" Value="{DynamicResource ToggleButtonBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="FontFamily" Value="Microsoft YaHei UI, Microsoft YaHei, Segoe UI" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="0" SnapsToDevicePixels="True">
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          RecognizesAccessKey="True" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ToggleButtonBackgroundPointerOver}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrushPointerOver}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CheckBoxCheckBackgroundFillChecked}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource CheckBoxCheckBackgroundFillChecked}" />
+                            <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 </ResourceDictionary>

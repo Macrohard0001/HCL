@@ -64,7 +64,7 @@ public static class VersionSettingsWindow
         var verOps = new WrapPanel { Orientation = Orientation.Horizontal };
         var iconPreviewBorder = new Border
         {
-            Width = 40, Height = 40, CornerRadius = new CornerRadius(8),
+            Width = 40, Height = 40, CornerRadius = App.ThemedCornerRadius(8),
             Background = (Brush)System.Windows.Application.Current.Resources["SubtleFillColorTertiaryBrush"],
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 4, 8, 4),

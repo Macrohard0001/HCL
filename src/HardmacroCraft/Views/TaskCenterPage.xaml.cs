@@ -137,7 +137,7 @@ public partial class TaskCenterPage : Page
         // 微软式状态徽章：Fluent 语义色 subtle 背景 + 语义色文字（不再用 Material 彩色药丸）
         var badge = new Border
         {
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = App.ThemedCornerRadius(4),
             Padding = new Thickness(8, 1, 8, 2),
             Background = statusBg,
             VerticalAlignment = VerticalAlignment.Center,

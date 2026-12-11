@@ -142,7 +142,7 @@ public sealed class ModSearchPickWindow
         {
             Visibility = Visibility.Collapsed,
             Opacity = 0.82,
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = App.ThemedCornerRadius(8),
         };
         _pnlSearching.SetResourceReference(Border.BackgroundProperty, "ApplicationBackgroundBrush");
         var searching = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
@@ -327,7 +327,7 @@ public sealed class ModSearchPickWindow
 
         var card = new Border
         {
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = App.ThemedCornerRadius(8),
             Padding = new Thickness(10, 7, 10, 7),
             Background = new SolidColorBrush(Color.FromArgb(0x0D, 0x88, 0x88, 0x88)),
         };

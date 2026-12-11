@@ -20,7 +20,7 @@
         </StackPanel>
 
         <!-- 账号卡（全宽）：头像 + 用户名 / 账号类型两行，点击进入账号管理 -->
-        <Border Grid.Row="1" Style="{StaticResource HmCard}" Padding="14,10">
+        <Border Grid.Row="1" Style="{DynamicResource HmCard}" Padding="14,10">
             <Grid Cursor="Hand" MouseLeftButtonUp="AccountCard_Click" Background="Transparent">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -29,7 +29,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- 头像（皮肤头部贴图；无皮肤回退 Steve/Alex 默认脸，与游戏内一致） -->
-                <Border Grid.Column="0" Width="44" Height="44" CornerRadius="22"
+                <Border Grid.Column="0" Width="44" Height="44" CornerRadius="{DynamicResource HmCornerRadius22}"
                         Background="{DynamicResource SystemAccentColorPrimaryBrush}">
                     <Grid>
                         <Image x:Name="ImgAvatar" Width="44" Height="44" Stretch="Fill"
@@ -60,7 +60,7 @@
             </Grid.RowDefinitions>
 
             <!-- 游戏日志（默认折叠成一条标题栏；展开后撑满本区剩余空间；主容器不滚动） -->
-            <Border x:Name="CardLog" Grid.Row="0" Style="{StaticResource HmCard}" Padding="14,8"
+            <Border x:Name="CardLog" Grid.Row="0" Style="{DynamicResource HmCard}" Padding="14,8"
                     Margin="0,8,0,0" VerticalAlignment="Top">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -88,7 +88,7 @@
                                        Icon="{ui:SymbolIcon Bug24}" Click="BtnOpenCrash_Click" />
                         </StackPanel>
                     </Grid>
-                    <Border x:Name="PnlLogBox" Grid.Row="1" CornerRadius="8" Background="#F215181C"
+                    <Border x:Name="PnlLogBox" Grid.Row="1" CornerRadius="{DynamicResource HmCornerRadius8}" Background="#F215181C"
                             BorderBrush="#33FFFFFF" BorderThickness="1" Visibility="Collapsed"
                             Margin="0,8,0,2">
                         <TextBox x:Name="TxtLog" IsReadOnly="True" FontFamily="Consolas"
@@ -105,7 +105,7 @@
         </Grid>
 
         <!-- 底部启动卡：版本选择行（启动中被进度区替换）+ 双按钮，钉在窗口底缘 -->
-        <Border Grid.Row="3" Style="{StaticResource HmCard}" Padding="14,10">
+        <Border Grid.Row="3" Style="{DynamicResource HmCard}" Padding="14,10">
             <StackPanel>
 
                 <!-- 版本选择行：下拉框（带加载器/来源图标）+ 版本设置 + 刷新 -->
@@ -124,7 +124,7 @@
                                         <Image Source="{Binding Icon}" Width="26" Height="26"
                                                RenderOptions.BitmapScalingMode="NearestNeighbor"
                                                Visibility="{Binding IconVis}" />
-                                        <Border CornerRadius="6" Width="26" Height="26"
+                                        <Border CornerRadius="{DynamicResource HmCornerRadius6}" Width="26" Height="26"
                                                 Background="{Binding BadgeBrush}"
                                                 Visibility="{Binding BadgeVis}">
                                             <TextBlock Text="{Binding Badge}" Foreground="White"

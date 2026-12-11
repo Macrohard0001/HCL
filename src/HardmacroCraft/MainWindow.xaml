@@ -10,7 +10,16 @@
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="Mica"
-                 Icon="pack://application:,,,/Assets/icon.jpg">
+                 Icon="pack://application:,,,/Assets/icon.ico">
+
+    <ui:FluentWindow.Resources>
+        <!-- Win11《设置》式紧凑导航：40px 行高、统一间距，保留 Wpf.Ui 的圆角与选中胶囊。 -->
+        <Style TargetType="ui:NavigationViewItem">
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Margin" Value="2,1" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+    </ui:FluentWindow.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -27,7 +36,7 @@
         <ui:NavigationView Grid.Row="1" x:Name="RootNavigation"
                            PaneDisplayMode="Left"
                            IsBackButtonVisible="Collapsed"
-                           OpenPaneLength="224"
+                           OpenPaneLength="240"
                            CompactPaneLength="48">
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem Content="{DynamicResource S.Nav.Home}"

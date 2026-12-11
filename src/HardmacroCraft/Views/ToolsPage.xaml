@@ -13,10 +13,18 @@
 
             <TextBlock Text="{DynamicResource S.Tool.Title}" Style="{StaticResource HmPageTitle}" />
             <TextBlock Text="{DynamicResource S.Tool.Hint}" Style="{StaticResource HmHint}"
-                       Margin="0,4,0,18" />
+                       Margin="0,4,0,12" />
 
-            <UniformGrid Columns="2">
-                <Border x:Name="EntrySeed" Style="{StaticResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
+            <!-- v0.16.22：工具搜索（工具数量增多后的即时过滤） -->
+            <ui:TextBox x:Name="TxtToolSearch" Height="34" Margin="0,0,0,4"
+                        PlaceholderText="{DynamicResource S.Tool.SearchPlaceholder}"
+                        Icon="{ui:SymbolIcon Search24}"
+                        TextChanged="ToolSearch_TextChanged" />
+            <TextBlock x:Name="TxtSearchEmpty" Text="{DynamicResource S.Tool.SearchEmpty}"
+                       Style="{StaticResource HmHint}" Margin="0,8,0,8" Visibility="Collapsed" />
+
+            <UniformGrid Columns="2" x:Name="ToolsGrid">
+                <Border x:Name="EntrySeed" Style="{DynamicResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenSeed_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -28,7 +36,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntryWorldMap" Style="{StaticResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
+                <Border x:Name="EntryWorldMap" Style="{DynamicResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenWorldMap_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -40,7 +48,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntrySpeedrun" Style="{StaticResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
+                <Border x:Name="EntrySpeedrun" Style="{DynamicResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenSpeedrun_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -52,7 +60,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntryServer" Style="{StaticResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
+                <Border x:Name="EntryServer" Style="{DynamicResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenServer_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -64,7 +72,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntryShots" Style="{StaticResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
+                <Border x:Name="EntryShots" Style="{DynamicResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenShots_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -76,7 +84,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntryBackup" Style="{StaticResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
+                <Border x:Name="EntryBackup" Style="{DynamicResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenBackup_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -88,7 +96,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntryMigration" Style="{StaticResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
+                <Border x:Name="EntryMigration" Style="{DynamicResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenMigration_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -100,7 +108,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntryHorizon" Style="{StaticResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
+                <Border x:Name="EntryHorizon" Style="{DynamicResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenHorizon_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -112,7 +120,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntryBedrock" Style="{StaticResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
+                <Border x:Name="EntryBedrock" Style="{DynamicResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenBedrock_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -124,7 +132,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntryDoctor" Style="{StaticResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
+                <Border x:Name="EntryDoctor" Style="{DynamicResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenDoctor_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -136,7 +144,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntryWorlds" Style="{StaticResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
+                <Border x:Name="EntryWorlds" Style="{DynamicResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenWorlds_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -148,7 +156,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntryLog" Style="{StaticResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
+                <Border x:Name="EntryLog" Style="{DynamicResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenLog_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -160,7 +168,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="EntryTrash" Style="{StaticResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
+                <Border x:Name="EntryTrash" Style="{DynamicResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
                         MouseLeftButtonDown="OpenTrash_Click">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -168,6 +176,30 @@
                             <TextBlock Text="{DynamicResource S.Tool.TrashTitle}" Style="{StaticResource HmSectionTitle}" />
                         </StackPanel>
                         <TextBlock Text="{DynamicResource S.Tool.TrashHint}" Style="{StaticResource HmHint}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="EntryUuid" Style="{DynamicResource HmCardAction}" Margin="8,0,0,8" Cursor="Hand"
+                        MouseLeftButtonDown="OpenUuid_Click">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <ui:SymbolIcon Symbol="Person24" FontSize="18" Margin="0,0,8,0" />
+                            <TextBlock Text="{DynamicResource S.Tool.UuidTitle}" Style="{StaticResource HmSectionTitle}" />
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource S.Tool.UuidHint}" Style="{StaticResource HmHint}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="EntryMotd" Style="{DynamicResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
+                        MouseLeftButtonDown="OpenMotd_Click">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <ui:SymbolIcon Symbol="Chat24" FontSize="18" Margin="0,0,8,0" />
+                            <TextBlock Text="{DynamicResource S.Tool.MotdTitle}" Style="{StaticResource HmSectionTitle}" />
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource S.Tool.MotdHint}" Style="{StaticResource HmHint}"
                                    TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>

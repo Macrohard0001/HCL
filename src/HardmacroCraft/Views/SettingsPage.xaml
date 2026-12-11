@@ -21,7 +21,7 @@
             <StackPanel>
 
             <!-- ===== 1. 外观 ===== -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                         <StackPanel VerticalAlignment="Center">
@@ -29,30 +29,36 @@
                             <TextBlock Style="{StaticResource HmHint}" Text="{DynamicResource S.Set.ThemeHint}" />
                         </StackPanel>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{DynamicResource S.Set.Theme}" FontWeight="Medium"
-                                   VerticalAlignment="Center" Margin="0,0,12,0" />
-                        <ComboBox x:Name="CmbTheme" MinHeight="30" MinWidth="200"
-                                  SelectionChanged="CmbTheme_SelectionChanged">
-                            <ComboBoxItem Content="{DynamicResource S.Set.ThemeDark}" Tag="dark" />
-                            <ComboBoxItem Content="{DynamicResource S.Set.ThemeLight}" Tag="light" />
-                            <ComboBoxItem Content="{DynamicResource S.Set.ThemeSystem}" Tag="system" />
-                        </ComboBox>
+                    <WrapPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                            <TextBlock Text="{DynamicResource S.Set.Theme}" FontWeight="Medium"
+                                       VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <ComboBox x:Name="CmbTheme" MinHeight="30" MinWidth="200"
+                                      SelectionChanged="CmbTheme_SelectionChanged">
+                                <ComboBoxItem Content="{DynamicResource S.Set.ThemeDark}" Tag="dark" />
+                                <ComboBoxItem Content="{DynamicResource S.Set.ThemeLight}" Tag="light" />
+                                <ComboBoxItem Content="{DynamicResource S.Set.ThemeSystem}" Tag="system" />
+                            </ComboBox>
+                        </StackPanel>
                         <!-- v0.15.3：主题风格（Fluent Win11 / Metro Win10 怀旧），与深浅色正交叠加 -->
-                        <TextBlock Text="{DynamicResource S.Set.ThemeStyle}" FontWeight="Medium"
-                                   VerticalAlignment="Center" Margin="24,0,12,0" />
-                        <ComboBox x:Name="CmbThemeStyle" MinHeight="30" MinWidth="200"
-                                  SelectionChanged="CmbThemeStyle_SelectionChanged">
-                            <ComboBoxItem Content="{DynamicResource S.Set.ThemeStyleFluent}" Tag="fluent" />
-                            <ComboBoxItem Content="{DynamicResource S.Set.ThemeStyleMetro}" Tag="metro" />
-                        </ComboBox>
-                        <TextBlock Text="{DynamicResource S.Set.Language}" FontWeight="Medium"
-                                   VerticalAlignment="Center" Margin="24,0,12,0" />
-                        <ComboBox x:Name="CmbLanguage" MinHeight="30" MinWidth="140">
-                            <ComboBoxItem Content="简体中文" Tag="zh-CN" IsSelected="True" />
-                            <ComboBoxItem Content="English" Tag="en" />
-                        </ComboBox>
-                    </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                            <TextBlock Text="{DynamicResource S.Set.ThemeStyle}" FontWeight="Medium"
+                                       VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <ComboBox x:Name="CmbThemeStyle" MinHeight="30" MinWidth="200"
+                                      SelectionChanged="CmbThemeStyle_SelectionChanged">
+                                <ComboBoxItem Content="{DynamicResource S.Set.ThemeStyleFluent}" Tag="fluent" />
+                                <ComboBoxItem Content="{DynamicResource S.Set.ThemeStyleMetro}" Tag="metro" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="{DynamicResource S.Set.Language}" FontWeight="Medium"
+                                       VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <ComboBox x:Name="CmbLanguage" MinHeight="30" MinWidth="140">
+                                <ComboBoxItem Content="简体中文" Tag="zh-CN" IsSelected="True" />
+                                <ComboBoxItem Content="English" Tag="en" />
+                            </ComboBox>
+                        </StackPanel>
+                    </WrapPanel>
 
                     <!-- v0.1.11：界面刷新频率（自动 / 手动 FPS / 事件驱动 / 事件驱动限频） -->
                     <TextBlock Text="{DynamicResource S.Set.UiRefresh}" FontWeight="Medium" Margin="0,16,0,6" />
@@ -80,7 +86,7 @@
             </Border>
 
             <!-- ===== 2. 游戏目录 ===== -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                         <StackPanel VerticalAlignment="Center">
@@ -124,7 +130,7 @@
             </Border>
 
             <!-- ===== 2.5 启动前存档自动备份（v0.16.10，可选安全网） ===== -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                         <StackPanel VerticalAlignment="Center">
@@ -150,7 +156,7 @@
             </Border>
 
             <!-- ===== 3. 游戏内存 ===== -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                         <StackPanel VerticalAlignment="Center">
@@ -183,7 +189,7 @@
             </Border>
 
             <!-- ===== 4. 启动器维护（内存优化 / 手动清理 / 日志滚动） ===== -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                         <StackPanel VerticalAlignment="Center">
@@ -258,7 +264,7 @@
             </Border>
 
             <!-- ===== 5. Java ===== -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                         <StackPanel VerticalAlignment="Center">
@@ -323,7 +329,7 @@
             </Border>
 
             <!-- ===== 6. 启动 ===== -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                         <StackPanel VerticalAlignment="Center">
@@ -392,7 +398,7 @@
             </Border>
 
             <!-- ===== 7. 网络 ===== -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                         <StackPanel VerticalAlignment="Center">
@@ -450,7 +456,7 @@
             </Border>
 
             <!-- ===== v0.16.0：网络代理（HMCL 同类功能） + 启动前/退出后命令（Prism 同类功能） ===== -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                         <StackPanel VerticalAlignment="Center">

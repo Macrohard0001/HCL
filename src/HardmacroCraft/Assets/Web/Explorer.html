@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>HCL 世界探索器</title>
+<style>
+  :root { --bg:#1b1b1f; --panel:#2b2b31; --text:#e8e8ea; --muted:#9a9aa2; --accent:#4cc2ff; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:"Segoe UI","Microsoft YaHei",sans-serif; }
+  body { background:var(--bg); color:var(--text); height:100vh; display:flex; overflow:hidden; }
+  /* 左侧工具栏 */
+  #toolbar { width:260px; background:var(--panel); padding:12px; display:flex; flex-direction:column; gap:8px; overflow-y:auto; flex-shrink:0; }
+  #toolbar h1 { font-size:15px; margin-bottom:4px; }
+  #toolbar label { font-size:12px; color:var(--muted); margin-top:4px; }
+  #toolbar input, #toolbar select { background:#1e1e23; color:var(--text); border:1px solid #44444c; border-radius:6px; padding:6px 8px; font-size:13px; width:100%; }
+  #toolbar button { background:#3d3d46; color:var(--text); border:none; border-radius:6px; padding:7px 10px; font-size:13px; cursor:pointer; }
+  #toolbar button:hover { background:#4a4a55; }
+  #toolbar button.primary { background:#0e639c; }
+  #toolbar button.primary:hover { background:#1177bb; }
+  #dimTabs { display:flex; gap:4px; }
+  #dimTabs button { flex:1; font-size:12px; padding:6px 0; }
+  #dimTabs button.on { background:#0e639c; }
+  .row { display:flex; gap:6px; align-items:center; }
+  #structurePanel { display:flex; flex-direction:column; gap:2px; }
+  #structurePanel .st { display:flex; align-items:center; gap:6px; font-size:12.5px; padding:2px 0; cursor:pointer; }
+  #structurePanel .dot { width:10px; height:10px; border-radius:2px; border:1px solid #fff8; flex-shrink:0; }
+  #yVal { min-width:38px; text-align:center; font-family:Consolas,monospace; font-size:13px; }
+  #chkSpawnRow { font-size:12.5px; display:flex; gap:6px; align-items:center; cursor:pointer; }
+  #findResult { font-size:12px; color:var(--muted); min-height:16px; }
+  #hint { font-size:11px; color:var(--muted); line-height:1.6; }
+  /* 地图区 */
+  #mapWrap { flex:1; position:relative; overflow:hidden; background:#111116; }
+  canvas { image-rendering:pixelated; position:absolute; left:0; top:0; cursor:crosshair; }
+  #cursorInfo { position:absolute; right:10px; top:8px; font-family:Consolas,monospace; font-size:12px;
+                background:#0009; padding:4px 10px; border-radius:6px; pointer-events:none; white-space:nowrap; }
+  #status { position:absolute; left:10px; bottom:8px; font-size:12px; color:var(--muted);
+            background:#0009; padding:4px 10px; border-radius:6px; pointer-events:none; }
+  #loading { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+             font-size:14px; color:var(--muted); background:#111116; z-index:5; }
+</style>
+</head>
+<body>
+  <div id="toolbar">
+    <h1>🗺️ 世界探索器</h1>
+    <button id="btnGenerate" class="primary">生成</button>
+    <label>种子</label>
+    <div class="row">
+      <input id="seed" type="text" placeholder="输入种子或粘贴 wkd.gg 链接" spellcheck="false">
+      <button id="btnDice" title="随机种子">🎲</button>
+    </div>
+    <label>版本</label>
+    <select id="ver"></select>
+    <label>维度</label>
+    <div id="dimTabs">
+      <button data-dim="0" class="on">主世界</button>
+      <button data-dim="-1">下界</button>
+      <button data-dim="1">末地</button>
+    </div>
+    <label>Y 层 <span id="yVal">64</span></label>
+    <input id="ySlider" type="range" min="-64" max="320" step="16" value="64">
+    <label>出生点</label>
+    <div id="chkSpawnRow"><input type="checkbox" id="chkSpawn" checked>显示出生点 ✖</div>
+    <label>结构（点击名称切换显示）</label>
+    <div id="structurePanel"></div>
+    <div class="row" style="margin-top:6px">
+      <button id="btnFind" class="primary" style="flex:1">定位最近结构</button>
+      <select id="findType" style="flex:2"></select>
+    </div>
+    <div id="findResult"></div>
+    <button id="btnShare" title="复制 wkd.gg 分享链接">🔗 分享到 wkd.gg</button>
+    <div id="hint">拖动平移 · 滚轮缩放 · 点击群系高亮<br>点击生成后坐标行显示群系/结构</div>
+  </div>
+  <div id="mapWrap">
+    <canvas id="map"></canvas>
+    <div id="cursorInfo"></div>
+    <div id="status"></div>
+    <div id="loading">正在初始化 cubiomes 引擎…</div>
+  </div>
+<!-- emcc MODULARIZE 产物：全局 cubiomesWasm()；wasm 由同目录相对路径自动解析 -->
+<script src="explorer.js"></script>
+<script>
+"use strict";
+// ================= 数据表（与桌面端 BiomePalette / HmStructures 1:1 镜像） =================
+const BIOMES = {
+  0:[48,66,122,"海洋"],1:[141,179,92,"平原"],2:[217,191,111,"沙漠"],3:[165,165,132,"风袭丘陵"],
+  4:[10,113,10,"森林"],5:[10,97,10,"针叶林"],6:[95,110,51,"沼泽"],7:[0,0,196,"河流"],
+  8:[110,40,30,"下界荒地"],9:[40,30,60,"末地"],10:[80,110,165,"冻洋"],11:[90,130,190,"冻河"],
+  12:[255,255,255,"雪原"],13:[160,160,155,"雪山"],14:[165,75,166,"蘑菇岛"],15:[165,96,166,"蘑菇岛岸"],
+  16:[222,213,141,"沙滩"],17:[224,196,91,"沙漠丘陵"],18:[50,130,10,"森林丘陵"],19:[10,77,10,"针叶林丘陵"],
+  20:[137,158,72,"山地边缘"],21:[10,145,10,"丛林"],22:[10,130,10,"丛林丘陵"],23:[10,125,10,"丛林边缘"],
+  24:[30,50,120,"深海"],25:[142,145,128,"石岸"],26:[180,205,155,"雪滩"],27:[110,172,88,"桦木森林"],
+  28:[90,156,82,"桦木森林丘陵"],29:[50,90,10,"黑森林"],30:[10,80,10,"雪针叶林"],31:[10,60,10,"雪针叶林丘陵"],
+  32:[10,85,10,"原生松木针叶林"],33:[10,65,10,"原生松木针叶林丘陵"],34:[95,145,110,"风袭森林"],
+  35:[189,178,96,"热带草原"],36:[200,185,100,"热带草原高地"],37:[192,130,47,"恶地"],
+  38:[205,135,60,"疏林恶地"],39:[190,115,55,"恶地高原"],40:[125,125,150,"末地小岛"],
+  41:[100,100,160,"末地中型岛"],42:[80,80,170,"末地高地"],43:[110,110,155,"末地荒岛"],
+  44:[50,90,210,"暖水海洋"],45:[60,85,200,"温水海洋"],46:[40,60,180,"冷水海洋"],
+  47:[30,40,150,"深海暖水"],48:[35,55,170,"深海温水"],49:[25,40,140,"深海冷水"],50:[20,30,120,"深海冻水"],
+  129:[255,220,110,"向日葵平原"],130:[210,185,105,"沙漠湖泊"],131:[140,140,110,"砂砾山地"],
+  132:[30,130,30,"繁花森林"],133:[10,70,20,"针叶山地"],134:[95,110,60,"沼泽丘陵"],
+  140:[230,240,250,"冰刺之地"],149:[15,115,10,"丛林变体"],151:[10,110,15,"丛林边缘变体"],
+  155:[120,180,90,"原生白桦森林"],156:[110,170,85,"原生白桦森林丘陵"],157:[30,60,15,"黑森林丘陵"],
+  158:[200,220,230,"雪针叶林山地"],159:[60,110,60,"原生云杉针叶林"],160:[55,100,55,"原生云杉针叶林丘陵"],
+  161:[120,120,100,"砂砾山地+"],162:[160,145,80,"破碎热带草原"],163:[170,155,90,"破碎热带草原高地"],
+  164:[215,110,40,"风蚀恶地"],165:[200,130,60,"疏林恶地变体"],166:[185,110,50,"恶地高原变体"],
+  168:[20,125,90,"竹林"],169:[20,110,80,"竹林丘陵"],
+  170:[110,40,30,"灵魂沙峡谷"],171:[150,25,35,"绯红森林"],172:[30,120,110,"诡异森林"],
+  173:[60,58,62,"玄武岩三角洲"],174:[150,120,90,"溶洞"],175:[90,150,80,"繁茂洞窟"],
+  177:[150,190,140,"草甸"],178:[120,165,130,"雪林"],179:[220,228,235,"雪坡"],
+  180:[200,208,216,"尖峭山峰"],181:[180,192,208,"冰封山峰"],182:[150,155,145,"裸岩山峰"],
+  183:[40,45,60,"深暗之域"],184:[80,130,70,"红树林沼泽"],185:[240,200,210,"樱花竹林"],
+  186:[150,160,145,"苍白之园"],
+};
+const STRUCTS = {
+  0: [ [5,"村庄","#ff4040"],[1,"沙漠神殿","#30c0f0"],[2,"丛林神庙","#30e0a0"],[3,"沼泽小屋","#6a50c0"],
+       [4,"雪屋","#40b0e0"],[8,"海底神殿","#e0c040"],[9,"林地府邸","#c060e0"],[10,"掠夺者前哨","#2050c0"],
+       [6,"海底废墟","#40c0d0"],[7,"沉船","#c0a060"],[11,"废弃传送门","#b070e0"],[13,"远古城市","#60e0ff"],
+       [23,"古迹废墟","#d0c090"],[24,"试炼密室","#40e0c0"],[14,"埋藏的宝藏","#ffd040"],[15,"废弃矿井","#909090"] ],
+  "-1":[ [18,"下界要塞","#c04040"],[19,"堡垒遗迹","#e08030"],[12,"废弃传送门（下界）","#b070e0"] ],
+  1:  [ [20,"末地城","#e0e0b0"] ],
+};
+const VERSIONS = ["1.21.4","1.21.1","1.21","1.20.6","1.20.4","1.20.2","1.20.1","1.19.4","1.19.2","1.19","1.18.2","1.18","1.17.1","1.16.5","1.16.1","1.15.2","1.14.4","1.13.2","1.12.2","1.11.2","1.10.2","1.9.4","1.8.9"];
+
+// ================= wkd.gg 分享链接编解码（v1 格式，与桌面端 WkdShareLink.cs 逐字节对齐） =================
+// flags(1字节) · LEB128 版本串 · zigzag LEB128：seed → dim → Y → 视图x → 视图z → zoom → 高亮段
+function parseWkdLink(text) {
+  const m = /(?:[?&]s=|^)1\.([A-Za-z0-9_-]+)/.exec(text.trim());
+  if (!m) return null;
+  const payload = m[1];
+  if (payload.length > 2048 || payload.length % 4 === 1) return null;
+  let bytes;
+  try {
+    let b64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  } catch { return null; }
+  if (bytes.length < 3) return null;
+  let i = 0;
+  try {
+    const next = () => { if (i >= bytes.length) throw 0; return bytes[i++]; };
+    const uleb = () => {
+      let v = 0n, s = 0n;
+      for (;;) { const b = next(); v |= BigInt(b & 127) << s; if (!(b & 128)) return v; s += 7n; if (s > 63n) throw 0; }
+    };
+    const zz = () => { const u = uleb(); return u % 2n !== 0n ? -Number((u + 1n) / 2n) : Number(u / 2n); };
+    const flags = next();
+    const vl = Number(uleb());
+    if (vl < 1 || vl > 32) return null;
+    const version = new TextDecoder().decode(bytes.slice(i, i + vl)); i += vl;
+    if (version === "latest" || !/^[\w.-]+$/.test(version)) return null;
+    const seed = zz(), dim = zz(), y = zz();
+    return { seed, version, dim, y };  // flags / 视图 / 高亮段与导入无关，忽略
+  } catch { return null; }
+}
+function buildWkdLink(seed, version, dim, y) {
+  const out = [0x02]; // flags：labels on，java，无 selection/overlay/3D
+  const uleb = v => { do { const b = v % 128; v = Math.floor(v / 128); out.push(v ? b | 128 : b); } while (v > 0); };
+  const zig = v => uleb(v < 0 ? (-v - 1) * 2 + 1 : v * 2);
+  uleb(version.length);
+  for (let k = 0; k < version.length; k++) out.push(version.charCodeAt(k));
+  zig(seed); zig(dim); zig(y);
+  zig(0); zig(0);            // 视图中心 (0,0)
+  uleb(1e9); uleb(0);        // zoom=1（2D 全景）· 无高亮 biome
+  return "https://wkd.gg/minecraft/world-explorer/?s=1." +
+      btoa(String.fromCharCode(...out)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+// ================= 状态 =================
+const W = 512;                 // 网格尺寸（biome 坐标）＝ 2048×2048 块
+let seed = 0n, mc = -1, dim = 0, y = 64, grid = null, spawn = null, gen = 0;
+let structures = [], marks = [], highlight = null, findHit = null;
+let view = { x: -W / 2, y: -W / 2, scale: 1 };   // view.x/y = 左上角的 biome 世界坐标
+let dragging = false, dragged = false, lastMx = 0, lastMy = 0;
+const PER_BIOME = 4;           // 每 biome 格 4 屏幕 px（scale=1 时）
+
+const $ = id => document.getElementById(id);
+const canvas = $("map"), ctx = canvas.getContext("2d");
+let Module = null;
+
+// ================= UI 构建 =================
+(function buildUI() {
+  const vs = $("ver");
+  for (const v of VERSIONS) { const o = document.createElement("option"); o.value = o.textContent = v; vs.appendChild(o); }
+  vs.value = "1.21.4";
+  // URL 参数预填（桌面端网页模式入口传 seed/ver/dim/y）
+  const q = new URLSearchParams(location.search);
+  if (q.get("seed")) { $("seed").value = q.get("seed"); }
+  if (q.get("ver")) vs.value = q.get("ver");
+  if (q.get("dim")) { const d = q.get("dim"); dim = +d;
+    for (const b of document.querySelectorAll("#dimTabs button")) b.classList.toggle("on", +b.dataset.dim === dim); }
+  if (q.get("y")) { y = +q.get("y"); $("ySlider").value = y; $("yVal").textContent = y; }
+  buildStructurePanel();
+  $("btnDice").onclick = () => { $("seed").value = String(BigInt(Math.floor(Math.random() * 2 ** 62))); regenerate(); };
+  $("btnGenerate").onclick = regenerate;
+  $("ySlider").oninput = e => { $("yVal").textContent = e.target.value; };
+  $("ySlider").onchange = e => { y = +e.target.value; regenerate(); };
+  for (const b of document.querySelectorAll("#dimTabs button"))
+    b.onclick = () => { dim = +b.dataset.dim;
+      document.querySelectorAll("#dimTabs button").forEach(x => x.classList.toggle("on", x === b));
+      buildStructurePanel(); regenerate(); };
+  $("chkSpawn").onchange = () => draw();
+  $("btnFind").onclick = findNearest;
+  $("btnShare").onclick = () => {
+    const link = buildWkdLink(Number(seed), $("ver").value, dim, y);
+    navigator.clipboard.writeText(link).then(() => status("已复制 wkd.gg 分享链接 ✓"));
+  };
+})();
+function buildStructurePanel() {
+  const panel = $("structurePanel"), ft = $("findType");
+  panel.innerHTML = ""; ft.innerHTML = "";
+  structures = [];
+  for (const [type, name, color] of STRUCTS[dim] ?? []) {
+    const row = document.createElement("div"); row.className = "st";
+    row.innerHTML = `<span class="dot" style="background:${color}"></span><span>${name}</span>`;
+    const st = { type, name, color, on: true, row };
+    structures.push(st);
+    row.onclick = () => { st.on = !st.on; st.row.style.opacity = st.on ? 1 : .4; draw(); };
+    panel.appendChild(row);
+    const o = document.createElement("option"); o.value = o.textContent = name; ft.appendChild(o);
+  }
+}
+function status(msg) { $("status").textContent = msg; }
+
+// ================= 引擎调用 =================
+function parseSeed(text) {
+  const link = parseWkdLink(text);
+  if (link) {
+    if (!VERSIONS.includes(link.version))
+      return { seed: BigInt(link.seed), note: "已导入 wkd.gg 种子（版本 " + link.version + " 本地不支持，已用当前版本渲染）" };
+    $("ver").value = link.version;
+    dim = link.dim; y = link.y;
+    $("ySlider").value = y; $("yVal").textContent = y;
+    document.querySelectorAll("#dimTabs button").forEach(b => b.classList.toggle("on", +b.dataset.dim === dim));
+    buildStructurePanel();
+    return { seed: BigInt(link.seed) };
+  }
+  const t = text.trim();
+  if (/^-?\d+$/.test(t)) return { seed: BigInt(t) };
+  // 文字种子 → Java String.hashCode
+  let h = 0; for (const c of t) h = (h * 31 + c.codePointAt(0)) | 0;
+  return { seed: BigInt(h) };
+}
+function regenerate() {
+  if (!Module || mc < 0) return;
+  const parsed = parseSeed($("seed").value || "0");
+  seed = parsed.seed;
+  mc = Module.ccall("hm_mc_from_string", "number", ["string"], [$("ver").value]);
+  if (mc < 0) { status("版本无法解析：" + $("ver").value); return; }
+  if (gen) Module._free(gen);
+  const gSize = Module.ccall("hm_generator_size", "number", [], []);
+  gen = Module._malloc(gSize);
+  const uSeed = BigInt.asUintN(64, seed);
+  Module.ccall("hm_setup2", null, ["number","number","number","number","number","number"],
+      [gen, mc, 0, dim, Number(uSeed & 0xffffffffn), Number(uSeed >> 32n)]);
+  const p = Module._malloc(W * W * 4);
+  const ret = Module.ccall("hm_gen_grid", "number",
+      ["number","number","number","number","number","number","number","number"],
+      [gen, 4, -W / 2, y, -W / 2, W, W, p]);
+  grid = ret === 0 ? new Int32Array(Module.HEAP32.buffer, p, W * W).slice() : null;
+  Module._free(p);
+  if (!grid) { status("群系生成失败（版本/种子无效）"); return; }
+  // 结构枚举：世界半径 W*4 biome 格 = W*16 块 → 区域半径 W*16/128 = 64
+  marks = [];
+  const regHalf = 64;
+  const ox = Module._malloc(4), oz = Module._malloc(4);
+  for (const st of structures) {
+    if (!st.on) continue;
+    for (let rx = -regHalf; rx <= regHalf; rx++)
+      for (let rz = -regHalf; rz <= regHalf; rz++) {
+        const r = Module.ccall("hm_structure_v", "number",
+            ["number","number","number","number","number"], [gen, st.type, rx, rz, ox, oz]);
+        if (r === 0) marks.push({ x: Module.HEAP32[ox >> 2] / 4, z: Module.HEAP32[oz >> 2] / 4, st });
+      }
+  }
+  Module._free(ox); Module._free(oz);
+  if (dim === 0 && $("chkSpawn").checked) {
+    const sx = Module._malloc(4), sz = Module._malloc(4);
+    Module.ccall("hm_spawn", null, ["number","number","number"], [gen, sx, sz]);
+    spawn = { x: Module.HEAP32[sx >> 2] / 4, z: Module.HEAP32[sz >> 2] / 4 };
+    Module._free(sx); Module._free(sz);
+  } else spawn = null;
+  findHit = null; $("findResult").textContent = "";
+  status(`已渲染 ${W}×${W} 群系网格 · 结构 ${marks.length} 处` + (parsed.note ? " · " + parsed.note : ""));
+  draw();
+}
+// ================= 渲染（离屏 biome 位图 + 变换绘制覆盖层） =================
+const biomeBmp = document.createElement("canvas");
+biomeBmp.width = biomeBmp.height = W;
+const bmpCtx = biomeBmp.getContext("2d");
+function draw() {
+  canvas.width = $("mapWrap").clientWidth;
+  canvas.height = $("mapWrap").clientHeight;
+  ctx.fillStyle = "#111116"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (!grid) return;
+  const img = bmpCtx.createImageData(W, W);
+  for (let i = 0; i < W * W; i++) {
+    const b = BIOMES[grid[i]];
+    let [r, g, bl] = b ?? [158, 158, 158];
+    if (highlight !== null && grid[i] === highlight) {
+      r += (255 - r) * .45; g += (255 - g) * .45; bl += (255 - bl) * .45;
+    }
+    img.data[i * 4] = r; img.data[i * 4 + 1] = g; img.data[i * 4 + 2] = bl; img.data[i * 4 + 3] = 255;
+  }
+  bmpCtx.putImageData(img, 0, 0);
+  const s = view.scale * PER_BIOME;
+  const originX = (-W / 2 - view.x) * s, originY = (-W / 2 - view.y) * s;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(biomeBmp, originX, originY, W * s, W * s);
+  // 结构标记
+  const R = 5 * Math.min(2, Math.max(0.5, view.scale));
+  for (const m of marks) {
+    const px = (m.x - view.x) * s, pz = (m.z - view.y) * s;
+    if (px < -10 || pz < -10 || px > canvas.width + 10 || pz > canvas.height + 10) continue;
+    ctx.fillStyle = "#fff"; ctx.fillRect(px - R - 1, pz - R - 1, 2 * R + 2, 2 * R + 2);
+    ctx.fillStyle = m.st.color; ctx.fillRect(px - R, pz - R, 2 * R, 2 * R);
+  }
+  if (spawn) drawCross(spawn.x, spawn.z, "#40ff70", false);
+  if (findHit) drawCross(findHit.x, findHit.z, "#ff20d0", true);
+}
+function drawCross(bx, bz, color, ring) {
+  const s = view.scale * PER_BIOME;
+  const px = (bx - view.x) * s, pz = (bz - view.y) * s, r = 8;
+  ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(px - r, pz); ctx.lineTo(px + r, pz);
+  ctx.moveTo(px, pz - r); ctx.lineTo(px, pz + r);
+  ctx.stroke();
+  if (ring) { ctx.beginPath(); ctx.arc(px, pz, r + 3, 0, Math.PI * 2); ctx.stroke(); }
+}
+// ================= 交互 =================
+canvas.addEventListener("mousedown", e => {
+  dragging = true; dragged = false; lastMx = e.offsetX; lastMy = e.offsetY;
+});
+window.addEventListener("mouseup", () => dragging = false);
+canvas.addEventListener("mousemove", e => {
+  if (dragging) {
+    const dx = e.offsetX - lastMx, dy = e.offsetY - lastMy;
+    if (Math.abs(dx) + Math.abs(dy) > 3) dragged = true;
+    view.x -= dx / (view.scale * PER_BIOME); view.y -= dy / (view.scale * PER_BIOME);
+    lastMx = e.offsetX; lastMy = e.offsetY; draw(); return;
+  }
+  // 光标行：区块 / 方块 / 群系 / 悬停结构
+  const s = view.scale * PER_BIOME;
+  const wx = e.offsetX / s + view.x, wz = e.offsetY / s + view.y;   // biome 坐标
+  const bx = Math.floor(wx) * 4, bz = Math.floor(wz) * 4;           // 方块坐标
+  let info = `区块 (${bx >> 4}, ${bz >> 4}) · 方块 (${bx}, ${bz})`;
+  if (grid) {
+    const gx = Math.floor(wx + W / 2), gz = Math.floor(wz + W / 2);
+    if (gx >= 0 && gz >= 0 && gx < W && gz < W) {
+      const b = BIOMES[grid[gz * W + gx]];
+      info += " · " + (b ? b[3] : "未知");
+      let best = null, bestD = 100;
+      for (const m of marks) {
+        const dx = (m.x - view.x) * s - e.offsetX, dz = (m.z - view.y) * s - e.offsetY;
+        const d = dx * dx + dz * dz;
+        if (d < bestD) { bestD = d; best = m; }
+      }
+      if (best) info += ` · ${best.st.name} (${best.x * 4}, ${best.z * 4})`;
+    }
+  }
+  $("cursorInfo").textContent = info;
+});
+canvas.addEventListener("mouseleave", () => $("cursorInfo").textContent = "");
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const f = e.deltaY < 0 ? 1.25 : 0.8;
+  const ns = Math.min(16, Math.max(1, view.scale * f));
+  const wx = e.offsetX / (view.scale * PER_BIOME) + view.x, wy = e.offsetY / (view.scale * PER_BIOME) + view.y;
+  view.scale = ns;
+  view.x = wx - e.offsetX / (ns * PER_BIOME);
+  view.y = wy - e.offsetY / (ns * PER_BIOME);
+  draw();
+}, { passive: false });
+canvas.addEventListener("click", e => {
+  if (dragged || !grid) return;
+  const s = view.scale * PER_BIOME;
+  const gx = Math.floor(e.offsetX / s + view.x + W / 2), gz = Math.floor(e.offsetY / s + view.y + W / 2);
+  if (gx < 0 || gz < 0 || gx >= W || gz >= W) return;
+  const id = grid[gz * W + gx];
+  highlight = highlight === id ? null : id;
+  const name = highlight !== null ? (BIOMES[id]?.[3] ?? "未知") : null;
+  status(name ? "已高亮群系：" + name : "已取消群系高亮");
+  draw();
+});
+function findNearest() {
+  const name = $("findType").value;
+  const st = structures.find(s => s.name === name);
+  if (!st || !Module || !gen) return;
+  // 以当前视野中心为圆心环形扩张搜索（区域半径 ≤ 96 ≈ 全图范围）
+  const s = view.scale * PER_BIOME;
+  const cWx = view.x + $("mapWrap").clientWidth / (2 * s);
+  const cWz = view.y + $("mapWrap").clientHeight / (2 * s);
+  const cReg = Math.floor(cWx * 4 / 512), cRegZ = Math.floor(cWz * 4 / 512);
+  findHit = null;
+  const ox = Module._malloc(4), oz = Module._malloc(4);
+  for (let r = 0; r <= 96 && !findHit; r++)
+    for (let rx = cReg - r; rx <= cReg + r && !findHit; rx++)
+      for (let rz = cRegZ - r; rz <= cRegZ + r && !findHit; rz++) {
+        if (Math.max(Math.abs(rx - cReg), Math.abs(rz - cRegZ)) !== r) continue;
+        if (Module.ccall("hm_structure_v", "number", ["number","number","number","number","number"],
+            [gen, st.type, rx, rz, ox, oz]) === 0)
+          findHit = { x: Module.HEAP32[ox >> 2] / 4, z: Module.HEAP32[oz >> 2] / 4 };
+      }
+  Module._free(ox); Module._free(oz);
+  $("findResult").textContent = findHit
+      ? `最近 ${st.name}：(${findHit.x * 4}, ${findHit.z * 4})`
+      : `搜索范围内未找到 ${st.name}`;
+  if (findHit) { view.scale = 4;
+                 view.x = findHit.x - $("mapWrap").clientWidth / (4 * PER_BIOME) / 2;
+                 view.y = findHit.z - $("mapWrap").clientHeight / (4 * PER_BIOME) / 2; }
+  draw();
+}
+// ================= 启动 =================
+window.addEventListener("resize", () => draw());
+function boot() {
+  $("loading").style.display = "none";
+  mc = Module.ccall("hm_mc_from_string", "number", ["string"], [$("ver").value]);
+  regenerate();
+}
+// emcc MODULARIZE 产物：cubiomesWasm() 返回 Module Promise
+if (typeof cubiomesWasm === "function")
+  cubiomesWasm().then(m => { Module = m; boot(); });
+</script>
+</body>
+</html>

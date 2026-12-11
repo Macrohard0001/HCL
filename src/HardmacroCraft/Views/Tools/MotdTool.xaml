@@ -1,0 +1,45 @@
+<!--
+    v0.16.22：MOTD 颜色代码工具 ——
+    输入带 § 颜色/格式代码的文本，实时预览游戏内渲染效果；
+    点色板代码插入到文本末尾；输出可直接粘贴进 server.properties（motd）
+    或插件配置。支持 §0–§9 / §a–§f 颜色与 §l §o §n §m §r 格式。
+-->
+<UserControl x:Class="HardmacroCraft.Views.Tools.MotdTool"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="{DynamicResource S.Tool.MotdInput}" FontWeight="Medium" />
+
+        <!-- 第 1 行：输入框 -->
+        <ui:TextBox x:Name="TxtMotd" Grid.Row="1" Height="60" AcceptsReturn="True"
+                    TextWrapping="Wrap" VerticalContentAlignment="Top"
+                    PlaceholderText="{DynamicResource S.Tool.MotdPlaceholder}"
+                    TextChanged="TxtMotd_TextChanged" />
+
+        <!-- 第 2 行：色板（点按插入代码） -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0" x:Name="PnlPalette" />
+
+        <!-- 第 3 行：预览 -->
+        <Border Grid.Row="3" Background="#FF000000" Padding="10,8" Margin="0,10,0,0">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource S.Tool.MotdPreview}" FontSize="11"
+                           Foreground="#FF888888" Margin="0,0,0,4" />
+                <TextBlock x:Name="TxtPreview" FontSize="18" FontFamily="Minecraft, Consolas, Microsoft YaHei UI"
+                           TextWrapping="Wrap" Foreground="White" />
+            </StackPanel>
+        </Border>
+
+        <!-- 第 4 行：说明 -->
+        <TextBlock x:Name="TxtHint" Grid.Row="4" Style="{StaticResource HmHint}"
+                   Text="{DynamicResource S.Tool.MotdCodeHint}" TextWrapping="Wrap" Margin="0,8,0,0" />
+    </Grid>
+</UserControl>

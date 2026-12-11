@@ -75,6 +75,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/EffectivePreview.cs" Link="Services/EffectivePreview.cs" />
     <!-- v0.16.14：世界探索器引擎（cubiomes P/Invoke，纯逻辑可测）+ native so 随测试输出 -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/CubiomesEngine.cs" Link="Services/CubiomesEngine.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/WkdShareLink.cs" Link="Services/WkdShareLink.cs" />
     <None Include="$(MSBuildThisFileDirectory)../../native/bin/libCubiomes.so" CopyToOutputDirectory="PreserveNewest" Link="libCubiomes.so" />
   </ItemGroup>
 

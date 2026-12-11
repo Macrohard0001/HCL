@@ -17,6 +17,22 @@ public partial class MainWindow : FluentWindow, Services.IBackNavigation
     public MainWindow()
     {
         InitializeComponent();
+        // Wpf.Ui NavigationView 会在滚动器之前处理部分滚轮事件。
+        // 在窗格宿主上接管「仅侧栏」的滚轮，内容区仍交给原全局滚动逻辑。
+        RootNavigation.AddHandler(
+            System.Windows.UIElement.PreviewMouseWheelEvent,
+            new System.Windows.Input.MouseWheelEventHandler(OnNavigationPreviewMouseWheel),
+            true);
+        // 本轮：Fluent 侧栏与 Metro 共用纵向触摸拖动；正文 presenter 整棵子树
+        // 明确排除，页面仍由原 ScrollViewer 的 PanningMode 负责原生触摸与惯性。
+        TouchSupport.EnableSidebarTouch(
+            RootNavigation,
+            FindPaneScrollViewer,
+            source =>
+            {
+                var presenter = FindDescendant<Wpf.Ui.Controls.NavigationViewContentPresenter>(RootNavigation);
+                return presenter == null || IsWithin(source, presenter);
+            });
         // 记忆上次关闭时的最大化状态（尺寸始终默认 960×540）
         if (AppSettings.Instance.WindowMaximized)
         {
@@ -108,7 +124,7 @@ public partial class MainWindow : FluentWindow, Services.IBackNavigation
         RootNavigation.Navigated += (_, e) =>
         {
             if (e.Page is not System.Windows.FrameworkElement page) return;
-            if (!AppSettings.Instance.PageTransitions) return;
+            if (!AppSettings.Instance.PageTransitions || !System.Windows.SystemParameters.ClientAreaAnimation) return;
             try
             {
                 var ease = new System.Windows.Media.Animation.CubicEase
@@ -118,8 +134,11 @@ public partial class MainWindow : FluentWindow, Services.IBackNavigation
                     { EasingFunction = ease });
                 var tt = new System.Windows.Media.TranslateTransform();
                 page.RenderTransform = tt;
+                tt.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(200))
+                    { EasingFunction = ease });
                 tt.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
-                    new System.Windows.Media.Animation.DoubleAnimation(16, 0, TimeSpan.FromMilliseconds(220))
+                    new System.Windows.Media.Animation.DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(220))
                     { EasingFunction = ease });
             }
             catch { /* 动画失败不影响导航本身 */ }
@@ -172,6 +191,54 @@ public partial class MainWindow : FluentWindow, Services.IBackNavigation
         finally { _navBackInFlight = false; }
         return true;
     }
+
+    /// <summary>
+    /// 侧栏滚轮直连：NavigationViewItem 可能提前吞掉事件，导致滚动条可拖但滚轮不动。
+    /// 只处理窗格一侧；NavigationViewContentPresenter 内的页面滚动完全不受影响。
+    /// </summary>
+    private void OnNavigationPreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        if (e.Delta == 0) return;
+        var presenter = FindDescendant<Wpf.Ui.Controls.NavigationViewContentPresenter>(RootNavigation);
+        if (presenter == null) return;
+        var source = e.OriginalSource as System.Windows.DependencyObject;
+        if (IsWithin(source, presenter)) return;
+
+        var viewer = FindPaneScrollViewer(source);
+        if (viewer == null) return;
+
+        // NavigationView 的窗格需要按物理像素滚动；逻辑条目偏移会让滚轮方向与步长失真。
+        viewer.CanContentScroll = false;
+        App.ScrollSidebarByWheel(viewer, e.Delta);
+        e.Handled = true;
+    }
+
+    /// <summary>滚轮与触摸共用：优先事件源所在的可滚动窗格，找不到再取窗格内首个可用滚动器。</summary>
+    private System.Windows.Controls.ScrollViewer? FindPaneScrollViewer(System.Windows.DependencyObject? source)
+    {
+        var presenter = FindDescendant<Wpf.Ui.Controls.NavigationViewContentPresenter>(RootNavigation);
+        for (var node = source; node != null; node = ParentOf(node))
+        {
+            if (node is System.Windows.Controls.ScrollViewer candidate && candidate.ScrollableHeight > 0
+                && (presenter == null || !IsWithin(candidate, presenter)))
+                return candidate;
+        }
+        return FindPaneDescendants<System.Windows.Controls.ScrollViewer>(RootNavigation, presenter)
+            .FirstOrDefault(sv => sv.ScrollableHeight > 0);
+    }
+
+    private static bool IsWithin(System.Windows.DependencyObject? node,
+        System.Windows.DependencyObject ancestor)
+    {
+        for (var current = node; current != null; current = ParentOf(current))
+            if (ReferenceEquals(current, ancestor)) return true;
+        return false;
+    }
+
+    private static System.Windows.DependencyObject? ParentOf(System.Windows.DependencyObject node) =>
+        node is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+            ? System.Windows.Media.VisualTreeHelper.GetParent(node)
+            : System.Windows.LogicalTreeHelper.GetParent(node);
 
     /// <summary>
     /// v0.15.0：确保导航窗格（侧栏）内容超长时可滚动。

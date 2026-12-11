@@ -8,6 +8,9 @@ namespace HardmacroCraft.Views;
 /// <summary>
 /// v0.16.7：工具页 = 入口网格。全部工具在独立窗口打开（ToolHostWindow +
 /// Views/Tools/*），不影响主窗口、可多开并排；主窗口不再承载工具本体。
+/// v0.16.22：① 顶部搜索框即时过滤工具卡片（工具数量增多后的检索体验）；
+/// ② 种子地图 / 世界地图窗口满窗铺放（fullBleed，去外层滚动与 780px 宽度限制）；
+/// ③ 新增「UUID / 头像查询」与「MOTD 颜色代码」两个小工具。
 /// </summary>
 public partial class ToolsPage : Page
 {
@@ -16,17 +19,21 @@ public partial class ToolsPage : Page
         InitializeComponent();
     }
 
+    // v0.16.21：全部独立窗口（不设 Owner）+ 各工具定制尺寸。
+    // v0.16.22：地图类传 fullBleed —— 内容满窗（地图窗口不再出现外层滚动条）
     private void OpenSeed_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.SlimeTitle") ?? "种子地图", new SeedMapTool());
+            (string?)TryFindResource("S.Tool.SlimeTitle") ?? "种子地图", new SeedMapTool(), (1100, 760),
+            fullBleed: true);
 
     private void OpenWorldMap_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.MapTitle") ?? "世界地图", new WorldMapTool());
+            (string?)TryFindResource("S.Tool.MapTitle") ?? "世界地图", new WorldMapTool(), (1000, 720),
+            fullBleed: true);
 
     private void OpenSpeedrun_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.SpeedTitle") ?? "速通工具箱", new SpeedrunTool());
+            (string?)TryFindResource("S.Tool.SpeedTitle") ?? "速通工具箱", new SpeedrunTool(), (480, 620));
 
     private void OpenServer_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
@@ -66,4 +73,47 @@ public partial class ToolsPage : Page
     private void OpenTrash_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
             (string?)TryFindResource("S.Tool.TrashTitle") ?? "回收站", new TrashTool());
+
+    private void OpenUuid_Click(object sender, MouseButtonEventArgs e) =>
+        ToolHostWindow.Show(Window.GetWindow(this),
+            (string?)TryFindResource("S.Tool.UuidTitle") ?? "UUID / 头像查询", new UuidTool());
+
+    private void OpenMotd_Click(object sender, MouseButtonEventArgs e) =>
+        ToolHostWindow.Show(Window.GetWindow(this),
+            (string?)TryFindResource("S.Tool.MotdTitle") ?? "MOTD 颜色代码", new MotdTool());
+
+    // ===== v0.16.22：工具搜索过滤 =====
+
+    /// <summary>搜索框文本变化：按卡片内的全部文字（标题 + 说明）即时过滤，空串还原全部。</summary>
+    private void ToolSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ToolsGrid is null || TxtSearchEmpty is null) return;
+        var query = (sender as TextBox)?.Text?.Trim() ?? "";
+        foreach (var card in ToolsGrid.Children.OfType<Border>())
+        {
+            var visible = query.Length == 0 || CardText(card).Contains(query, StringComparison.OrdinalIgnoreCase);
+            card.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        }
+        // 过滤后空结果提示
+        var any = ToolsGrid.Children.OfType<Border>().Any(b => b.Visibility == Visibility.Visible);
+        TxtSearchEmpty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>递归收集卡片内的全部 TextBlock 文本（标题 + 说明）作为检索语料。</summary>
+    private static string CardText(DependencyObject node)
+    {
+        var sb = new System.Text.StringBuilder();
+        void Walk(DependencyObject d)
+        {
+            var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(d);
+            for (var i = 0; i < count; i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(d, i);
+                if (child is TextBlock tb) sb.Append(tb.Text).Append(' ');
+                Walk(child);
+            }
+        }
+        Walk(node);
+        return sb.ToString();
+    }
 }

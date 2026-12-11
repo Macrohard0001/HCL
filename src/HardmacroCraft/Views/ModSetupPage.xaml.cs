@@ -242,7 +242,7 @@ public partial class ModSetupPage : Page
         var isSel = ReferenceEquals(preset, _selected);
         var card = new Border
         {
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = App.ThemedCornerRadius(8),
             Padding = new Thickness(12, 9, 12, 9),
             Margin = new Thickness(0, 0, 0, 6),
             Background = new SolidColorBrush(isSel

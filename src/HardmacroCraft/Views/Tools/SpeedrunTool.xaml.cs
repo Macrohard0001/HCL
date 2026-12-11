@@ -29,6 +29,18 @@ public partial class SpeedrunTool : UserControl
         PreviewKeyDown += Speedrun_PreviewKeyDown;
     }
 
+    // ---- 置顶（v0.16.21）----
+
+    private void BtnPin_Click(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is not Window win) return;
+        win.Topmost = !win.Topmost;
+        var pinned = win.Topmost;
+        TxtPinIcon.Text = pinned ? "\uE841" : "\uE840"; // E841=Pin filled
+        TxtPin.Text = (string?)TryFindResource(pinned ? "S.Tool.Pinned" : "S.Tool.Pin")
+            ?? (pinned ? "已置顶" : "置顶");
+    }
+
     // ---- 计时器 ----
 
     private void UpdateTimerText()

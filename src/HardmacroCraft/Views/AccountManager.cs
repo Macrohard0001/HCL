@@ -310,7 +310,7 @@ public static class AccountManager
         // + 微强调背景；非当前账号透明背景（悬停才出现 subtle 灰），不再全员高亮
         var card = new Border
         {
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = App.ThemedCornerRadius(8),
             Padding = new Thickness(10, 8, 10, 8),
             Background = isCurrent
                 ? new SolidColorBrush(Color.FromArgb(0x18, 0x00, 0x77, 0xCC))
@@ -336,7 +336,7 @@ public static class AccountManager
         var indicator = new Border
         {
             Width = 3.5,
-            CornerRadius = new CornerRadius(2),
+            CornerRadius = App.ThemedCornerRadius(2),
             Margin = new Thickness(-6, 2, 6, 2), // 贴卡片左缘（抵消 Padding 一半）
             VerticalAlignment = VerticalAlignment.Stretch,
             Visibility = isCurrent ? Visibility.Visible : Visibility.Collapsed,
@@ -352,7 +352,7 @@ public static class AccountManager
 
         var avatar = new Border
         {
-            Width = 38, Height = 38, CornerRadius = new CornerRadius(19),
+            Width = 38, Height = 38, CornerRadius = App.ThemedCornerRadius(19),
             Background = badgeBrush,
         };
         var avatarText = new TextBlock
@@ -381,7 +381,7 @@ public static class AccountManager
         {
             var cur = new Border
             {
-                CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(8, 0, 0, 0),
+                CornerRadius = App.ThemedCornerRadius(4), Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(8, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromRgb(0x00, 0x77, 0xCC)),
             };

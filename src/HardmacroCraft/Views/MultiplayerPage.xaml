@@ -20,7 +20,7 @@
                        Margin="0,4,0,18" />
 
             <!-- 开放本机世界 -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource S.Multi.HostTitle}" Style="{StaticResource HmSectionTitle}"
                                Margin="0,0,0,8" />
@@ -50,7 +50,7 @@
             </Border>
 
             <!-- 加入房间 -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource S.Multi.JoinTitle}" Style="{StaticResource HmSectionTitle}"
                                Margin="0,0,0,8" />
@@ -74,11 +74,11 @@
             </Border>
 
             <!-- 局域网房间列表 -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource S.Multi.RoomsTitle}" Style="{StaticResource HmSectionTitle}"
                                Margin="0,0,0,8" />
-                    <ListBox x:Name="RoomList" Style="{StaticResource HmListBox}"
+                    <ListBox x:Name="RoomList" Style="{DynamicResource HmListBox}"
                              MinHeight="52" BorderThickness="0">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
@@ -111,7 +111,7 @@
             </Border>
 
             <!-- 中转（公网互通）状态 -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource S.Multi.RelayTitle}" Style="{StaticResource HmSectionTitle}"
                                Margin="0,0,0,8" />

@@ -90,7 +90,7 @@ public static class ModPresetWindow
 
         var card = new Border
         {
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = App.ThemedCornerRadius(8),
             Padding = new Thickness(12, 9, 12, 9),
             Background = new SolidColorBrush(Color.FromArgb(0x0D, 0x88, 0x88, 0x88)),
         };

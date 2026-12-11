@@ -94,6 +94,7 @@ public partial class LoaderPickerWindow : FluentWindow
     public LoaderPickerWindow(string mcVersion)
     {
         InitializeComponent();
+        FluentDialog.ApplyMetroChrome(this);
         // v0.1.11：用户手动改过版本名后不再自动预填；程序赋值不触发 _nameEdited
         TxtVersionName.TextChanged += (_, _) =>
         {

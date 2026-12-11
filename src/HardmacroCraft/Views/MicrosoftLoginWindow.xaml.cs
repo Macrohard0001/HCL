@@ -18,6 +18,7 @@ public partial class MicrosoftLoginWindow : FluentWindow
     public MicrosoftLoginWindow(string clientId)
     {
         InitializeComponent();
+        FluentDialog.ApplyMetroChrome(this);
         _clientId = clientId;
         // fix7：Esc 关闭窗口（PCL 同款）
         PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); };

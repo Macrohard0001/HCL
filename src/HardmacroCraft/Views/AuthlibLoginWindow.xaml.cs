@@ -24,6 +24,7 @@ public partial class AuthlibLoginWindow
     public AuthlibLoginWindow(AuthlibService auth)
     {
         InitializeComponent();
+        FluentDialog.ApplyMetroChrome(this);
         _auth = auth;
         // fix7：Esc 关闭窗口（PCL 同款）
         PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); };

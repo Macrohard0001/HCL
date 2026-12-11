@@ -14,9 +14,9 @@
     <Copyright>Copyright (c) 2026 Fox_Ryn (Macrohard0001)</Copyright>
     <FileDescription>Hardmacro Craft Launcher</FileDescription>
     <RootNamespace>HardmacroCraft</RootNamespace>
-    <Version>0.16.20</Version>
-    <AssemblyVersion>0.16.20.0</AssemblyVersion>
-    <FileVersion>0.16.20.0</FileVersion>
+    <Version>0.17.0</Version>
+    <AssemblyVersion>0.17.0.0</AssemblyVersion>
+    <FileVersion>0.17.0.0</FileVersion>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -24,11 +24,10 @@
          配合 MemoryManager（重大操作后 GC + 工作集回收 / 空闲定时优化）降低常驻内存。 -->
     <ServerGarbageCollector>false</ServerGarbageCollector>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
-    <!-- 单文件压缩：163.9MB → 70.8MB（-57%）。
-         ⚠ v0.1.2/v0.1.3 曾启用 PublishTrimmed(partial) 裁剪到 40.2MB，实测在真机上
-         启动即崩（XamlParseException → TypeLoadException @ UnsafeNativeMethods.FindMimeFromData，
-         加载 MainWindow.xaml 内嵌图标资源时触发）——WPF + 裁剪官方不支持（NETSDK1168），
-         partial 模式沙盒测试全绿也测不出 publish 产物的问题，v0.1.4 起永久禁用裁剪。 -->
+    <!-- v0.17.0：恢复单文件压缩（发行优先体积；解压开销换来 ~60% 体积下降）
+         历史注释： —— 压缩把启动开销变成"每次启动解压 70MB"
+         （用户实测反馈启动慢），不压缩体积回到 ~164MB 但首屏明显更快；
+         启动速度优先于安装包体积。 -->
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <!-- fix3：原生库（wpfgfx / PresentationNative 等）打进单文件并在 exe 旁自解压，
          避免部分环境（杀软拦截临时目录 / 只读目录）下 WPF 原生库加载失败无法启动 -->
@@ -37,6 +36,7 @@
 
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <!-- v0.15.4：MahApps.Metro —— Metro（Win10 怀旧）主题引擎，接管标准控件隐式样式 -->
     <PackageReference Include="MahApps.Metro" Version="2.4.10" />
     <PackageReference Include="CmlLib.Core" Version="4.1.0" />
@@ -45,6 +45,8 @@
 
   <ItemGroup>
     <Resource Include="Assets\icon.ico" />
+    <!-- v0.16.22：网页探索器（本地 HTML + cubiomes-wasm，WebView2 经虚拟域名 hcl.web 加载） -->
+    <None Include="Assets\Web\**\*" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="Assets\icon.jpg" />
     <Resource Include="Assets\grass.jpg" />
     <Resource Include="Assets\Anvil.jpg" />

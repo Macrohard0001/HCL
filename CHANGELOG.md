@@ -2,6 +2,91 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
+## 未发布（规划）
+
+- Fluent 壳材质子主题四选一：传统（Mica 现状）/ 亚克力（Acrylic）/ 毛玻璃（Blur）/ 液态玻璃（Liquid Glass，Win11 新 DWM 材质）。仅限 Fluent 壳，Metro 主题暂时搁置。
+
+## v0.17.0
+
+**大版本：Metro/Fluent 双主题体验统一 + 世界探索器全面对齐 wkd.gg（含网页探索器模式）+ 启动提速 + 工具页扩容**
+
+### Metro / Fluent 双主题（Windows 10 / 11 体验统一）
+
+- **Metro 深浅色热切换修复**：此前深色切换拼出不存在的 `dark.xaml.blue` 路径，现分别加载 Wpf.Ui `Dark.xaml` / MahApps `Dark.Blue.xaml` / `MetroSkin.Dark.xaml`，运行中热切换正常。
+- **侧栏滚动与触摸**：Metro / Fluent 侧栏滚轮统一手感（约 121.5px/格，`App.ScrollSidebarByWheel`），两侧栏接入纵向触摸拖动（`TouchSupport.EnableSidebarTouch`，正文隔离 + 轻点导航 + 横向手势保护）。
+- **Metro 下载导航修复**：七个下载子页真正切换正文，不再"只选中、不导航"；三处导航选中态互斥（主导航 / 下载子导航 / 底栏）。
+- **弹窗标题栏**：Metro 弹窗改自绘 Win10 标题栏（`FluentDialog.ApplyMetroChrome`，自绘最小化 / 最大化 / 关闭 + 拖动 + 双击最大化），解决 Wpf.Ui TitleBar 在 MahApps 组合下"按钮可点但图标不画"。
+- **Metro 视觉统一**：卡片 / 按钮 / 输入框 / 菜单 / 滚动条实色直角化，圆角令牌双主题分离，关闭 Fluent 阴影；输入框正文与占位符居中、多行顶部对齐、新滑杆轨道模板；导航项 Win10《设置》式选中动画（3px 蓝色指示条）；Win11 侧导航 40px 紧凑行高。
+- **窗控钮字形跟随深浅色**：MahApps 隐式样式把右上角最小化 / 最大化 / 关闭按钮的字形固定为 `IdealForeground`（恒白），浅色模式白字形贴白底几乎不可见；现改用 `TextFillColorPrimaryBrush` 随主题热切换（close 悬停红底白字不受影响）。
+- **Metro 主窗口标题栏拖动兜底**：窗口级 Preview 直连 `DragMove`（标题栏区域按下即拖、双击最大化保留、最大化时先还原再拖），不再依赖 MahApps 模板 Thumb 事件链。
+- **样式资源热切换**：`HmCardAction` / `HmCard` 等卡片样式改 `DynamicResource`，主题切换后即时生效。
+- **侧栏条目颜色统一**（体验修复）：Metro 侧栏悬停层此前引用了未在 MetroSkin 中定义的 `SubtleFillColorSecondaryBrush`，回落到 Wpf.Ui 半透明画刷，透明层叠在下层不同内容上导致条目深浅不一；全部改用 MetroSkin 实色键（悬停 / 分组 / 汉堡 / 边框 / 自绘标题栏按钮）。
+- **下载页复选框裁切修复**（体验修复）：模组列表首列 34px 装不下 Wpf.Ui 复选框模板，居中溢出右缘被图标底裁掉，列宽放宽到 40px。
+- **WebView2 缺失兜底**（体验修复）：机器没有 WebView2 运行时时不再只报错 —— 内置本地回环静态服务（`ExplorerFallbackServer`，TcpListener 裸 HTTP，无常驻），拉起系统默认浏览器打开网页探索器；不打包 WebView2 运行时（体积 +200MB），有运行时的机器仍走内嵌渲染。
+- **触摸甩动惯性**（体验修复）：侧栏触摸拖动松手后内容按速度滑行减速（UWP 手感，指数平滑估速，可被任何滚动打断）。
+
+### 种子地图（世界探索器）
+
+- **网页探索器模式（🌐，本地 HTML + cubiomes-wasm）**：把 cubiomes 编译为 WebAssembly（~475KB，随安装包分发，完全离线），本地 Explorer.html 经系统 WebView2（虚拟域名 `hcl.web`）渲染 —— 界面与交互对齐 wkd.gg 网页版（左侧工具栏 + 画布地图：拖动平移 / 滚轮缩放 / 点击群系高亮 / 结构开关 / Y 滑条 / 三维度 / 定位最近结构 / 🎲 随机种子 / 🔗 分享链接）。种子地图工具栏新增 🌐 按钮一键切换，当前种子/版本/维度/Y 经 URL 参数预填进页面，再点回到原生地图；WebView2 运行时缺失时给出明确提示（Win10/11 一般已内置）。wkd.gg 分享链接编解码在页面内独立实现（与桌面端 WkdShareLink.cs 逐字节对齐，官方样例实测一致）。
+- **版本兼容 10 → 27 个**（1.8.9 – 1.21.4，cubiomes 全支持区间）：补齐 1.21.3 / 1.20.2 / 1.19.2 / 1.18.1 / 1.16.1 / 1.15.2 … 1.8.9；默认仍为 1.21。
+- **旧版本 Y 层适配**：1.18 之前主世界没有深板岩层，Y 滑条自动收紧到 0–255（此前一律 -64~320，老版本渲染结果误导人）。
+- **渲染异步化**：cubiomes 网格生成 + 结构枚举移入后台线程，UI 只做位图填充 —— 大半径（64 区块）不再卡死窗口数秒；渲染期间生成按钮禁用防重入。
+- **页面超长根因修复**：ToolHostWindow 此前给所有工具内容套 24px 边距 + MaxWidth=780 + 外层 ScrollViewer —— 1100px 的地图窗口里地图被压到 780px、窗口还出现纵向滚动条（"页面超长 / 体验蛋疼"的直接根因）。新增 `fullBleed` 参数，种子地图 / 世界地图满窗铺放、自管布局。
+
+### 程序图标（任务栏）
+
+- **根因**：主窗口 `Icon` 指向 `icon.jpg`（实为 PNG 数据、扩展名错误，个别系统 MIME 判定失败 → 图标消失），且所有工具独立窗口 / 地图查看窗根本没设 Icon（任务栏显示默认泛型图标）。
+- 主窗口（Fluent / Metro）、工具窗口（ToolHostWindow）、地图查看窗统一改用 `icon.ico`（新增 32px 帧选取 helper `LoadAppIcon()`，加载失败返回 null 不致崩溃）。
+
+### 启动速度
+
+- **%APPDATA% 空壳清理转后台线程**：此前启动时同步递归扫描 `%APPDATA%\.minecraft`（Java 运行时残留动辄数万文件），主线程被卡数秒 —— 现在窗口创建不再等它。
+- **关闭单文件压缩**（`EnableCompressionInSingleFile=false`）：压缩包每次启动要解压 ~70MB，这是"启动慢"的另一大头。体积回到 ~164MB，首屏明显更快。
+
+### 工具页
+
+- **顶部搜索框**：按卡片标题 / 说明即时过滤全部工具（数量 13 → 15 后的检索体验）。
+- **新增「UUID / 头像查询」**：玩家名 → Mojang 官方 API 正版 UUID（连字符格式化）+ mc-heads 头像预览，一键复制（白名单 / 封禁场景）。
+- **新增「MOTD 颜色代码」**：§ 代码实时黑底预览（颜色 / 粗斜体 / 下划线 / 删除线 / 重置），点色板插入代码，输出可直接粘贴进 server.properties。
+
+### 种子地图 × wkd.gg 世界探索器链接互通
+
+- **粘贴即导入**：种子框直接识别 wkd.gg 世界探索器分享链接（`?s=1.<base64url>`，官方 v1 格式：LEB128 + zigzag，逆向自 app.js `bvReadLinkParams`），自动导入 seed / 版本 / 维度 / Y 层并渲染；链接版本超出本地 cubiomes 支持（如 26.x）时只导入种子并提示。
+- **一键分享**：侧栏新增「分享到 wkd.gg」—— 按官方编码生成分享链接复制到剪贴板，浏览器打开即得 3D 视图（[WkdShareLink.cs](../src/HardmacroCraft/Services/WkdShareLink.cs)）。
+
+## v0.16.21
+
+**Metro 主题可用性修复 + 世界探索器完全对齐 wkd.gg + 工具窗独立化**
+
+### Metro（Win10 怀旧）主题
+
+- **自绘标题栏**：ShowTitleBar=False 关掉 MahApps 原生标题栏与窗控钮，改为自绘 32px 标题栏 —— DragMove 拖动、双击最大化、右上角 46×32 方形 Win10 窗控钮（close 悬停红 #E81123）。修复标题栏拖不动、右上角按钮样式异常两个顽疾。
+- **换骨层补全**（"大多数控件不可用"根因）：Win10Controls.xaml 此前缺模板的控件会落到 Win11 残留。补齐：
+  - `ui:ProgressRing`：色键改走 Metro 变体（原 Win11 色键在 Metro 下解析不到 → 圈环不可见）
+  - `ui:NumberBox`：完整 Win10 模板（1px 描边方角 + clear/上下步进按钮，保留 PART_ 契约）
+  - `ui:PasswordBox`：完整 Win10 模板（clear + 眼睛显示/隐藏，TemplateButtonCommand 契约）
+  - 标准 PasswordBox / ToggleButton 兜底隐式样式
+- 组件规格按 Win10 设计语言（DubiIsland 同款取向）：方角、扁平无框、1px 描边、经典蓝强调、close 红。
+- 新增第 49 节静态测试：扫描 Views 全部 xaml 的 ui: 类型，断言换骨层逐类型覆盖。
+
+### 世界探索器（种子地图）
+
+- **结构定位整体错位修复**：此前 Village=4 实为 Igloo、海底神庙=9 实为林地府邸、试炼密室=23 实为古迹废墟 —— 标记点位全部错。按 cubiomes Structures.h 权威枚举重铸：主世界 16 种 / 下界 3 种 / 末地 1 种。
+- **生物群系 id 映射修正**：旧调色板 id≥14 整体错位（沙滩↔雪原等）。按 biomes.h 枚举重铸全表 0-186。
+- 完全对齐 wkd.gg World Explorer：三维度切换（主世界/下界/末地）、任意 Y 层滑条（-64~320/0~127）、结构开关面板（勾选即叠加，cubiomes isViableStructurePos 可行性过滤 = 与游戏真实生成一致）、出生点标记（getSpawn）、定位最近结构（环形扩张搜索 ≤768 格）、导出 PNG 带 seed/版本/维度/Y 水印。
+- native 胶水层新增 `hm_structure_v`（可行性过滤）与 `hm_spawn`；版本列表扩至 10 个（1.16.5–1.21.4）。
+
+### 工具窗口
+
+- **不再强制子窗口**：ToolHostWindow / 世界地图查看器改独立窗口（CenterScreen + 任务栏图标），可与启动器分开使用；登录等真模态场景保留 forceChild。
+- **Esc 关闭**：所有走 FluentDialog.SetContent 的窗口全局生效（复核全部 FluentWindow 均有 Esc 处理）。
+- **速通工具箱**：紧凑化（480×620 小窗）+ 顶部「置顶」开关（窗口 Topmost，速通多窗口挂机）。
+- 种子地图窗口加大（1100×760），侧栏结构面板 + Y 滑条 + 定位 + 导出。
+
+### 回归
+
+- 新增第 49 节（6 项静态断言）+ 第 44 节扩充（出生点/下界引擎/调色板/结构目录）。
+
 ## v0.16.20
 
 **微软正版登录开箱即用（免费 OAuth 方案）+ OAuth 方案调研**

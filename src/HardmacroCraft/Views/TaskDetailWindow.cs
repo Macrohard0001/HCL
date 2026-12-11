@@ -58,7 +58,7 @@ public static class TaskDetailWindow
         head.Children.Add(title);
         var badge = new Border
         {
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = App.ThemedCornerRadius(4),
             Padding = new Thickness(10, 2, 10, 3),
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0),
         };

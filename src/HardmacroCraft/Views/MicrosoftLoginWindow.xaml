@@ -19,7 +19,7 @@
         <StackPanel Grid.Row="1" Margin="32,12,32,24">
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-            <Border Width="40" Height="40" CornerRadius="10"
+            <Border Width="40" Height="40" CornerRadius="{DynamicResource HmCornerRadius10}"
                     Background="{DynamicResource SystemAccentColorPrimaryBrush}">
                 <ui:SymbolIcon Symbol="Person24" FontSize="20" Foreground="White" />
             </Border>
@@ -32,7 +32,7 @@
         </StackPanel>
 
         <!-- 验证码展示区（PCL 风格：大号验证码 + 复制 + 打开网页） -->
-        <Border Style="{StaticResource HmCard}" Padding="18,14">
+        <Border Style="{DynamicResource HmCard}" Padding="18,14">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />

@@ -43,8 +43,8 @@
     <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#FF2E7BC0" />
     <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#FF1D5A94" />
 
-    <!-- v0.16.7：导航选中项 Win10 蓝（暗色：蓝灰底 + 白字） -->
-    <SolidColorBrush x:Key="NavItemSelectedBackground" Color="#FF3A4E63" />
+    <!-- Win10《设置》式导航：中性深灰底 + 经典蓝指示条 -->
+    <SolidColorBrush x:Key="NavItemSelectedBackground" Color="#FF3A3A3A" />
 
     <!-- 通用控件填充：Win10 深色实底 -->
     <SolidColorBrush x:Key="ControlFillColorDefault" Color="#FF333333" />
@@ -109,6 +109,7 @@
     <SolidColorBrush x:Key="ToolTipForeground" Color="#FFFFFFFF" />
     <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#FF555555" />
     <!-- v0.16.0：Win10 滚动条（12px 扁平方角拇指） -->
+    <SolidColorBrush x:Key="ScrollBarTrackBackground" Color="#FF2B2B2B" />
     <SolidColorBrush x:Key="ScrollBarThumbBackground" Color="#FF4B4B4B" />
     <SolidColorBrush x:Key="ScrollBarThumbHover" Color="#FF6B6B6B" />
     <SolidColorBrush x:Key="ScrollBarThumbPressed" Color="#FF909090" />

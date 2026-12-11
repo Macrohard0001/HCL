@@ -33,7 +33,7 @@
         </Grid>
 
         <!-- v0.1.14：最近启动（自首页迁移到版本管理页 —— 版本相关操作集中在这） -->
-        <Border x:Name="CardRecent" Grid.Row="2" Style="{StaticResource HmCard}" Margin="0,0,0,12"
+        <Border x:Name="CardRecent" Grid.Row="2" Style="{DynamicResource HmCard}" Margin="0,0,0,12"
                 Padding="14,8" Visibility="Collapsed">
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
@@ -48,7 +48,7 @@
 
         <!-- 工具按钮（v0.1.14 收纳：重命名 / 复制 / 删除 / 目录直达全部移入版本独立设置窗口，
              页面只留高频三键，对齐 PCL 版本管理布局） -->
-        <Border Grid.Row="3" Style="{StaticResource HmCard}" Margin="0,0,0,12" Padding="12">
+        <Border Grid.Row="3" Style="{DynamicResource HmCard}" Margin="0,0,0,12" Padding="12">
             <WrapPanel>
                 <ui:Button Content="{DynamicResource S.Ver.Launch}" MinHeight="32" Margin="0,0,8,8"
                            Appearance="Primary" Icon="{ui:SymbolIcon Play24}" Click="BtnLaunch_Click" />
@@ -65,7 +65,7 @@
         </Border>
 
         <!-- v0.1.6 版本列表（PCL 式）：图标（加载器 / 创建来源）+ 名称 + 副标题；双击启动 -->
-        <ListBox Grid.Row="4" x:Name="LstVersions" Style="{StaticResource HmListBox}"
+        <ListBox Grid.Row="4" x:Name="LstVersions" Style="{DynamicResource HmListBox}"
                  VirtualizingPanel.VirtualizationMode="Recycling"
                  SelectionMode="Single"
                  MouseDoubleClick="LstVersions_MouseDoubleClick"
@@ -84,13 +84,13 @@
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <StackPanel Orientation="Horizontal" Margin="12,9">
-                        <Border Width="40" Height="40" CornerRadius="8"
+                        <Border Width="40" Height="40" CornerRadius="{DynamicResource HmCornerRadius8}"
                                 Background="{DynamicResource SubtleFillColorTertiaryBrush}">
                             <Grid>
                                 <Image Source="{Binding Icon}" Width="30" Height="30"
                                        RenderOptions.BitmapScalingMode="NearestNeighbor"
                                        Visibility="{Binding IconVis}" />
-                                <Border CornerRadius="7" Width="30" Height="30"
+                                <Border CornerRadius="{DynamicResource HmCornerRadius7}" Width="30" Height="30"
                                         Background="{Binding BadgeBrush}"
                                         Visibility="{Binding BadgeVis}">
                                     <TextBlock Text="{Binding Badge}" Foreground="White"

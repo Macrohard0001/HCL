@@ -160,7 +160,7 @@ public partial class InstancesPage : Page
         var (stateText, stateBg, stateFg) = StateBadge(inst);
         var badge = new Border
         {
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = App.ThemedCornerRadius(4),
             Padding = new Thickness(8, 1, 8, 2),
             Background = stateBg,
             VerticalAlignment = VerticalAlignment.Center,

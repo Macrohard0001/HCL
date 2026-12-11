@@ -13,7 +13,7 @@
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
             <!-- 头部：图标 + 名称 + 版本徽章 -->
             <StackPanel Orientation="Horizontal">
-                <Border Width="64" Height="64" CornerRadius="14"
+                <Border Width="64" Height="64" CornerRadius="{DynamicResource HmCornerRadius14}"
                         Background="{DynamicResource SystemAccentColorPrimaryBrush}">
                     <Image Source="/Assets/icon.jpg" Width="52" Height="52" />
                 </Border>
@@ -21,16 +21,16 @@
                     <TextBlock Text="Hardmacro Craft Launcher" FontSize="28" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                        <Border CornerRadius="5" Padding="8,2"
+                        <Border CornerRadius="{DynamicResource HmCornerRadius5}" Padding="8,2"
                                 Background="{DynamicResource SystemAccentColorPrimaryBrush}">
                             <TextBlock x:Name="TxtVersion" Text="{DynamicResource S.About.Version}" FontSize="12" Foreground="White" />
                         </Border>
-                        <Border CornerRadius="5" Padding="8,2" Margin="8,0,0,0"
+                        <Border CornerRadius="{DynamicResource HmCornerRadius5}" Padding="8,2" Margin="8,0,0,0"
                                 Background="{DynamicResource ControlFillColorSecondaryBrush}">
                             <TextBlock Text="{DynamicResource S.About.Tagline}" FontSize="12"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </Border>
-                        <Border CornerRadius="5" Padding="8,2" Margin="8,0,0,0"
+                        <Border CornerRadius="{DynamicResource HmCornerRadius5}" Padding="8,2" Margin="8,0,0,0"
                                 Background="{DynamicResource ControlFillColorSecondaryBrush}">
                             <TextBlock Text="{DynamicResource S.About.Developer}" FontSize="12"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -43,7 +43,7 @@
         <ScrollViewer Grid.Row="1" Style="{StaticResource HmScrollViewer}">
             <StackPanel Margin="0,4,0,0">
 
-            <Border Style="{StaticResource HmCard}" Margin="0,14,0,0">
+            <Border Style="{DynamicResource HmCard}" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock Style="{StaticResource HmSectionTitle}" Text="{DynamicResource S.About.What}" Margin="0,0,0,6" />
                     <TextBlock Text="{DynamicResource S.About.WhatBody}" TextWrapping="Wrap" LineHeight="22"
@@ -52,7 +52,7 @@
             </Border>
 
             <!-- v0.16.9：启动器自更新（HMCL / PCL 标配） -->
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource HmSectionTitle}" Text="{DynamicResource S.About.UpdateTitle}" Margin="0,0,0,6" />
                     <TextBlock Text="{DynamicResource S.About.UpdateHint}" TextWrapping="Wrap" LineHeight="22"
@@ -69,7 +69,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource HmSectionTitle}" Text="{DynamicResource S.About.License}" Margin="0,0,0,6" />
                     <TextBlock Text="{DynamicResource S.About.LicenseBody}" TextWrapping="Wrap" LineHeight="22"
@@ -77,7 +77,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource HmSectionTitle}" Text="{DynamicResource S.About.Thanks}" Margin="0,0,0,6" />
                     <TextBlock Text="{DynamicResource S.About.ThanksBody}" TextWrapping="Wrap" LineHeight="22"
@@ -85,7 +85,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource HmCard}">
+            <Border Style="{DynamicResource HmCard}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource HmSectionTitle}" Text="{DynamicResource S.About.Disclaimer}" Margin="0,0,0,6" />
                     <TextBlock Text="{DynamicResource S.About.DisclaimerBody}" TextWrapping="Wrap" LineHeight="22"

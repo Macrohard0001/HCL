@@ -59,7 +59,7 @@ public class AzureGuideWindow : Wpf.Ui.Controls.FluentWindow
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 11) };
             var numBorder = new Border
             {
-                Width = 26, Height = 26, CornerRadius = new CornerRadius(13),
+                Width = 26, Height = 26, CornerRadius = App.ThemedCornerRadius(13),
                 Background = new SolidColorBrush(Color.FromRgb(0x00, 0x77, 0xCC)),
                 VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 10, 0),
             };

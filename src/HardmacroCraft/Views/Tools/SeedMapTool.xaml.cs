@@ -1,63 +1,168 @@
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using HardmacroCraft.Services;
+using Microsoft.Web.WebView2.Core;
 
 namespace HardmacroCraft.Views.Tools;
 
 /// <summary>
-/// v0.16.7：种子地图工具（独立窗口版，自 ToolsPage 迁移）——
-/// 纯算法图层（史莱姆区块 + 最佳挂机点黄色高亮）+ 拖动平移 / 滚轮缩放 /
-/// 光标实时区块与方块坐标 / 大图窗口导出。算法见 SlimeChunkFinder。
+/// v0.16.7：种子地图工具（独立窗口版，自 ToolsPage 迁移）。
+/// v0.16.21：对齐 wkd.gg 世界探索器 —— 三维度 / Y 层滑条 / 结构开关（可行性过滤）/
+/// 出生点标记 / 定位最近结构 / 导出 PNG 水印；史莱姆区块保留（仅主世界）。
 /// </summary>
 public partial class SeedMapTool : UserControl
 {
-    private const int ChunkPx = 4;                 // 底图每区块像素（放大交给 RenderTransform）
+    private const int ChunkPx = 4;                 // 史莱姆模式底图每区块像素
     private const uint SlimeColor = 0xFF3CA84C;    // BGRA：史莱姆绿
     private const uint BaseColor = 0xFF2A2A2A;     // BGRA：底格深灰
     private const uint FarmColor = 0xFFFFB900;     // BGRA：最佳挂机点高亮（黄）
-    private const double ZoomMin = 1.0, ZoomMax = 12.0;
+    private const double ZoomMin = 1.0, ZoomMax = 16.0;
+    private const int SpawnMarkerColor = unchecked((int)0xFF20E0FF);
 
     private long _seed;
-    private int _seedRadius;
+    private int _seedRadius = 40;
     private bool[,] _seedMap = new bool[0, 0];
     private int _farmX = int.MinValue, _farmZ, _farmSize;
     private bool _panning;
     private Point _dragStart;
     private System.Windows.Vector _transStart;
-    // v0.16.14：生物群系地图模式状态
-    private bool _biomeMode;
-    private int _biomeRadiusBlocks;   // 网格半径（方块坐标）
-    private int[]? _biomeGrid;        // scale=4 生物群系网格（供光标零成本查询）
+    // 生物群系模式状态
+    private bool _biomeMode = true;
+    private int _dim = CubiomesEngine.DimOverworld;
+    private int _biomeRadiusBlocks;   // 方块半径
+    private int[]? _biomeGrid;        // scale=4 生物群系网格（光标零成本查询）
     private int _biomeHalf;           // biome 网格半径
-    private int _biomeY;              // 当前 Y 层（v0.16.17：地表/洞穴/深处）
+    private int _biomeY = 64;
+    private (int X, int Z)? _spawn;   // 出生点（方块坐标）
+    private (int X, int Z)? _findHit; // 最近结构定位结果（方块坐标）
+    private string _findName = "";
+    private long _lastRenderSeed = long.MinValue; // v0.16.22：定位结果跟随种子
+    private bool _skipViewReset;                  // v0.16.22：定位聚焦时保留用户视图
 
     public SeedMapTool()
     {
         InitializeComponent();
+        Loaded += (_, _) => RefreshStructurePanel();
+        ChkSpawn.Visibility = Visibility.Collapsed; // 生成后才显示（无地图时无意义）
+        SidePanel.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>世界探索器模式切换：生物群系显示版本 + Y 层选择，史莱姆隐藏；图例随之切换。</summary>
+    private HmStructures.Entry[] CurrentStructures => _dim switch
+    {
+        CubiomesEngine.DimNether => HmStructures.Nether,
+        CubiomesEngine.DimEnd => HmStructures.End,
+        _ => HmStructures.Overworld,
+    };
+
+    // ---------- 模式 / 维度 / 覆盖层 ----------
+
+    /// <summary>世界探索器模式切换：生物群系显示维度 + 侧栏；史莱姆仅主世界。</summary>
     private void Mode_Changed(object sender, RoutedEventArgs e)
     {
         if (TxtLegend is null) return; // XAML 初始化期间触发
         _biomeMode = RbBiome.IsChecked == true;
-        CbVersion.Visibility = _biomeMode ? Visibility.Visible : Visibility.Collapsed;
-        CbYLayer.Visibility = _biomeMode ? Visibility.Visible : Visibility.Collapsed;
+        var dimVisible = _biomeMode ? Visibility.Visible : Visibility.Collapsed;
+        LblDimension.Visibility = dimVisible;
+        RbOver.Visibility = dimVisible;
+        RbNether.Visibility = dimVisible;
+        RbEnd.Visibility = dimVisible;
+        SidePanel.Visibility = SeedMapHost.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
         TxtLegend.Text = (string?)(_biomeMode
             ? TryFindResource("S.Tool.BiomeLegend")
             : TryFindResource("S.Tool.SeedLegend")) ?? "";
-        TxtSeedPos.Text = "";
-        if (SeedMapHost.Visibility == Visibility.Visible)
-            TxtStatus.Text = _biomeMode
-                ? (string?)TryFindResource("S.Tool.BiomeLegend") ?? ""
-                : (string?)TryFindResource("S.Tool.SeedLegend") ?? "";
+        if (SeedMapHost.Visibility == Visibility.Visible && _seed != 0)
+            BtnGenerate_Click(this, new RoutedEventArgs());
     }
 
-    /// <summary>v0.16.17：随机种子（64 位随机，含负数 —— 与 MC /seed 同空间），填入并直接生成。</summary>
+    /// <summary>维度切换：重建结构开关面板 + 重新渲染。</summary>
+    private void Dim_Changed(object sender, RoutedEventArgs e)
+    {
+        if (TxtLegend is null) return;
+        _dim = RbNether.IsChecked == true ? CubiomesEngine.DimNether
+            : RbEnd.IsChecked == true ? CubiomesEngine.DimEnd
+            : CubiomesEngine.DimOverworld;
+        SldY.Maximum = _dim == CubiomesEngine.DimNether ? 127 : 320;
+        SldY.Minimum = _dim == CubiomesEngine.DimOverworld ? -64 : 0;
+        if (SldY.Value > SldY.Maximum || SldY.Value < SldY.Minimum) SldY.Value = _dim switch
+        {
+            CubiomesEngine.DimNether => 64,
+            CubiomesEngine.DimEnd => 0,
+            _ => 64,
+        };
+        RefreshStructurePanel();
+        if (SeedMapHost.Visibility == Visibility.Visible && _seed != 0)
+            BtnGenerate_Click(this, new RoutedEventArgs());
+    }
+
+    private void SldY_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (TxtY is null) return;
+        TxtY.Text = ((int)SldY.Value).ToString(CultureInfo.InvariantCulture);
+        _biomeY = (int)SldY.Value;
+        // 拖动中防抖：停 260ms 后才重渲染，避免每格重算
+        if (SeedMapHost.Visibility == Visibility.Visible && _biomeMode && _seed != 0 && e.NewValue != e.OldValue)
+            DebounceY();
+    }
+
+    private bool _yDebouncing;
+    private async void DebounceY()
+    {
+        if (_yDebouncing) return;
+        _yDebouncing = true;
+        var target = (int)SldY.Value;
+        try { await Task.Delay(260); } catch { }
+        _yDebouncing = false;
+        if (SeedMapHost.Visibility == Visibility.Visible && _biomeMode && _seed != 0 &&
+            (int)SldY.Value == target)
+            BtnGenerate_Click(this, new RoutedEventArgs());
+    }
+
+    private void Overlay_Changed(object sender, RoutedEventArgs e)
+    {
+        if (SeedMapHost.Visibility == Visibility.Visible && _biomeMode && _seed != 0)
+            BtnGenerate_Click(this, new RoutedEventArgs());
+    }
+
+    /// <summary>结构开关面板：按当前维度列出全部结构（勾选 = 叠加标记）。</summary>
+    private void RefreshStructurePanel()
+    {
+        if (PnlStructures is null) return;
+        PnlStructures.Children.Clear();
+        foreach (var s in CurrentStructures)
+        {
+            var cb = new CheckBox
+            {
+                Content = s.Name,
+                Margin = new Thickness(0, 2, 0, 2),
+                IsChecked = true,
+                Tag = s,
+            };
+            cb.Checked += (_, _) => Overlay_Changed(cb, new RoutedEventArgs());
+            cb.Unchecked += (_, _) => Overlay_Changed(cb, new RoutedEventArgs());
+            PnlStructures.Children.Add(cb);
+        }
+        // 「定位最近」下拉同步刷新
+        if (CbFindType is not null)
+        {
+            CbFindType.Items.Clear();
+            foreach (var s in CurrentStructures) CbFindType.Items.Add(s.Name);
+            if (CbFindType.Items.Count > 0) CbFindType.SelectedIndex = 0;
+        }
+    }
+
+    private HmStructures.Entry[] CheckedStructures =>
+        PnlStructures.Children.OfType<CheckBox>()
+            .Where(c => c.IsChecked == true && c.Tag is HmStructures.Entry)
+            .Select(c => (HmStructures.Entry)c.Tag!).ToArray();
+
+    // ---------- 随机 / 生成 ----------
+
     private void BtnRandom_Click(object sender, RoutedEventArgs e)
     {
         var buf = new byte[8];
@@ -69,30 +174,137 @@ public partial class SeedMapTool : UserControl
 
     private void BtnGenerate_Click(object sender, RoutedEventArgs e)
     {
-        // 种子：接受任意 64 位整数（含负数；MC /seed 输出的形式）
+        // v0.16.23：种子框直接支持粘贴 wkd.gg 世界探索器分享链接 ——
+        // 识别即导入 seed / 版本 / 维度 / Y 层（本地化世界探索器的链接互通）
+        if (TryImportWkdLink(TxtSeed.Text)) return;
+
         if (!long.TryParse(TxtSeed.Text.Trim(), NumberFormatInfo.InvariantInfo, out var seed))
         {
             TxtStatus.Text = (string?)TryFindResource("S.Tool.InvalidSeed") ?? "种子无效";
             SeedMapHost.Visibility = Visibility.Collapsed;
-            TxtSeedPos.Visibility = Visibility.Collapsed;
+            SidePanel.Visibility = Visibility.Collapsed;
             return;
         }
         if (!int.TryParse(TxtRange.Text.Trim(), out var radius) || radius is < 5 or > 64)
-            radius = 40; // 缺省半径 40 区块（±320 格），够挑挂机塔位置
+            radius = 40; // 缺省半径 40 区块（±320 格）
 
         _seed = seed;
         _seedRadius = radius;
 
+        // v0.16.22：换种子才算"全新生成"——此时清除定位结果；同种子重渲染
+        //（Y 滑条 / 维度 / 覆盖层开关）保留定位准星（此前每次重渲染都会把
+        // 定位结果抹掉，准星闪一下就消失）
+        if (seed != _lastRenderSeed)
+        {
+            ClearFind();
+            _highlightBiome = null; // 群系布局随种子变化，高亮失效
+        }
+        _lastRenderSeed = seed;
+
         if (_biomeMode)
         {
-            RenderBiomeMap(seed, radius);
+            ApplyVersionYRange(SelectedVersion());
+            RenderBiomeMapAsync(seed, radius);
             return;
         }
+        RenderSlimeMap(seed, radius);
+    }
 
-        var size = radius * 2 + 1;
-        _seedMap = SlimeChunkFinder.Map(seed, -radius, radius, -radius, radius, out var slimeCount);
+    /// <summary>当前选中的 MC 版本字符串。</summary>
+    private string SelectedVersion() =>
+        ((ComboBoxItem)(CbVersion.SelectedItem ?? CbVersion.Items[0])).Tag as string ?? "1.21";
 
-        var bmp = new WriteableBitmap(size * ChunkPx, size * ChunkPx, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null);
+    // ---------- wkd.gg 世界探索器链接互通（v0.16.23） ----------
+
+    /// <summary>
+    /// 尝试把输入识别为 wkd.gg 分享链接并导入；返回 true 表示输入是链接（已处理，
+    /// 不再按数字种子解析）。链接版本超出 cubiomes 支持范围时导入 seed 但提示手动选版本。
+    /// </summary>
+    private bool TryImportWkdLink(string? text)
+    {
+        var link = WkdShareLink.TryParse(text ?? "");
+        if (link is not { } wkd) return false;
+
+        TxtSeed.Text = wkd.Seed.ToString(NumberFormatInfo.InvariantInfo);
+        _seed = wkd.Seed; // 先行赋值：维度切换触发的重渲染用对的种子
+        // 维度（wkd.gg 与 cubiomes 同语义：0 主世界 / −1 下界 / 1 末地）
+        (RbOver.IsChecked, RbNether.IsChecked, RbEnd.IsChecked) = wkd.Dimension switch
+        {
+            CubiomesEngine.DimNether => (false, true, false),
+            CubiomesEngine.DimEnd => (false, false, true),
+            _ => (true, false, false),
+        };
+        var importedY = Math.Clamp(wkd.Y, -64, 320);
+        if (SldY.Minimum <= importedY && importedY <= SldY.Maximum) SldY.Value = importedY;
+
+        // 版本：列表里有就直接选上并渲染；没有（如 wkd.gg 的 26.x / 未收录）→ 只导入种子
+        var match = CbVersion.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(it => Equals(it.Tag as string, wkd.Version));
+        if (match is null)
+        {
+            _seed = 0; // 阻止后续误渲染
+            TxtStatus.Text = string.Format(
+                (string?)TryFindResource("S.Tool.WkdVersionUnsupported") ??
+                "链接版本 {0} 超出本地 cubiomes 引擎支持范围（1.8.9–1.21.4），已导入种子——请手动选择支持的版本后重新生成。",
+                wkd.Version);
+            return true;
+        }
+        CbVersion.SelectedItem = match;
+        BtnGenerate_Click(this, new RoutedEventArgs()); // 导入完成即渲染（状态由渲染流程接管）
+        return true;
+    }
+
+    /// <summary>生成 wkd.gg 分享链接并复制到剪贴板（对齐世界探索器的分享格式）。</summary>
+    private void BtnWkdShare_Click(object sender, RoutedEventArgs e)
+    {
+        if (_biomeMode && _seed == 0)
+        {
+            TxtStatus.Text = (string?)TryFindResource("S.Tool.SeedFirst") ?? "请先生成种子地图。";
+            return;
+        }
+        try
+        {
+            var version = _biomeMode ? SelectedVersion() : "";
+            var url = _biomeMode
+                ? WkdShareLink.Build(_seed, version, _dim, _biomeY)
+                : WkdShareLink.Build(_seed, "1.21", CubiomesEngine.DimOverworld, 64);
+            Clipboard.SetText(url);
+            TxtStatus.Text = (string?)TryFindResource("S.Tool.WkdCopied") ?? "已复制 wkd.gg 分享链接到剪贴板。";
+        }
+        catch (Exception ex)
+        {
+            TxtStatus.Text = (string?)TryFindResource("S.Tool.WkdFail") ?? "生成分享链接失败：" + ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// v0.16.22：按版本收紧 Y 滑条 —— 1.18 之前主世界没有深板岩层（0–255），
+    /// 负 Y 层在这些版本无意义（此前滑条一律 -64~320，老版本渲染结果误导人）。
+    /// </summary>
+    private void ApplyVersionYRange(string versionString)
+    {
+        if (_dim != CubiomesEngine.DimOverworld) return;
+        var ok = System.Version.TryParse(versionString, out var ver);
+        if (ok && ver! >= new Version(1, 18))
+        {
+            SldY.Minimum = -64; SldY.Maximum = 320;
+        }
+        else
+        {
+            SldY.Minimum = 0; SldY.Maximum = 255;
+        }
+        if (SldY.Value > SldY.Maximum) SldY.Value = 64;
+        if (SldY.Value < SldY.Minimum) SldY.Value = 0;
+    }
+
+    // ---------- 史莱姆模式（v0.16.7 原逻辑保留） ----------
+
+    private void RenderSlimeMap(long seed, int radiusChunk)
+    {
+        var size = radiusChunk * 2 + 1;
+        _seedMap = SlimeChunkFinder.Map(seed, -radiusChunk, radiusChunk, -radiusChunk, radiusChunk, out var slimeCount);
+
+        var bmp = new WriteableBitmap(size * ChunkPx, size * ChunkPx, 96, 96, PixelFormats.Bgra32, null);
         var stride = size * ChunkPx * 4;
         var pixels = new uint[size * ChunkPx * size * ChunkPx];
         for (var cz = 0; cz < size; cz++)
@@ -107,15 +319,15 @@ public partial class SeedMapTool : UserControl
                 }
             }
         _farmX = int.MinValue;
-        if (SlimeChunkFinder.BestFarmSpot(_seedMap, -radius, -radius) is var (centerX, centerZ, spotSize))
+        if (SlimeChunkFinder.BestFarmSpot(_seedMap, -radiusChunk, -radiusChunk) is var (centerX, centerZ, spotSize))
         {
             _farmX = centerX; _farmZ = centerZ; _farmSize = spotSize;
             var half = spotSize / 2;
             for (var dz = -half; dz <= spotSize - 1 - half; dz++)
                 for (var dx = -half; dx <= spotSize - 1 - half; dx++)
                 {
-                    var gx = (centerX + dx + radius) * ChunkPx;
-                    var gz = (centerZ + dz + radius) * ChunkPx;
+                    var gx = (centerX + dx + radiusChunk) * ChunkPx;
+                    var gz = (centerZ + dz + radiusChunk) * ChunkPx;
                     for (var py = 0; py < ChunkPx; py++)
                     {
                         var rowBase = (gz + py) * stride / 4 + gx;
@@ -126,11 +338,9 @@ public partial class SeedMapTool : UserControl
         }
         bmp.WritePixels(new Int32Rect(0, 0, size * ChunkPx, size * ChunkPx), pixels, stride, 0);
         SeedMapImage.Source = bmp;
-        SeedMapScale.ScaleX = SeedMapScale.ScaleY = 1;
-        SeedMapTranslate.X = SeedMapTranslate.Y = 0;
+        ResetView();
         SeedMapHost.Visibility = Visibility.Visible;
-        TxtSeedPos.Visibility = Visibility.Visible;
-        TxtSeedPos.Text = "";
+        SidePanel.Visibility = Visibility.Visible;
 
         var total = size * size;
         var statsTemplate = (string?)TryFindResource("S.Tool.Stats") ?? "史莱姆区块 {0} 个 / 共 {1} 个（{2}%）";
@@ -151,17 +361,53 @@ public partial class SeedMapTool : UserControl
         }
     }
 
+    // ---------- 生物群系模式（世界探索器核心） ----------
+
+    private bool _rendering;
+
+    /// <summary>后台渲染数据包（cubiomes 计算结果，UI 线程只做位图填充）。</summary>
+    private readonly record struct BiomeRenderData(
+        int[] Grid, int W, int BiomeHalf,
+        List<(int X, int Z, uint Color)> Marks, (int X, int Z)? Spawn);
+
     /// <summary>
-    /// v0.16.14 世界探索器：生物群系地图渲染 —— cubiomes 引擎生成 scale=4 网格
-    /// （1 biome = 4px，与史莱姆模式画布尺寸一致），叠加热门结构标记，支持点击查 biome。
+    /// 生物群系渲染（v0.16.22 异步化）—— 此前整段渲染（cubiomes 网格生成 +
+    /// 结构枚举）都在 UI 线程，大半径时窗口卡死数秒。现在引擎计算放后台线程，
+    /// UI 线程只做位图填充；渲染期间禁用生成按钮防重入。
     /// </summary>
-    private void RenderBiomeMap(long seed, int radiusChunk)
+    private async void RenderBiomeMapAsync(long seed, int radiusChunk)
     {
-        var versionString = ((ComboBoxItem)(CbVersion.SelectedItem ?? CbVersion.Items[0])).Tag as string ?? "1.21";
+        if (_rendering) return;
+        _rendering = true;
+        BtnGenerate.IsEnabled = false;
+        var versionString = SelectedVersion();
         try
         {
-            using var engine = CubiomesEngine.Create(versionString, seed);
-            if (engine is null)
+            TxtStatus.Text = (string?)TryFindResource("S.Tool.Rendering") ?? "正在渲染…";
+
+            // UI 值先在 UI 线程取好（CheckedStructures 访问视觉树）
+            var wantSpawn = ChkSpawn.IsChecked == true && _dim == CubiomesEngine.DimOverworld;
+            var structures = CheckedStructures;
+
+            var data = await Task.Run<BiomeRenderData?>(() =>
+            {
+                using var engine = CubiomesEngine.Create(versionString, seed, dim: _dim);
+                if (engine is null) return null;
+                // 区块半径 → biome 坐标半径（16 块 / 4 = 4 biome 每区块）
+                var biomeHalf = radiusChunk * 4;
+                var w = biomeHalf * 2;
+                var grid = engine.GenBiomeGrid(4, -biomeHalf, _biomeY, -biomeHalf, w, w);
+                // 结构标记（可行性过滤 + 勾选开关）
+                var marks = new List<(int X, int Z, uint Color)>();
+                var regHalf = radiusChunk / 8 + 1; // 结构区域坐标范围（区域 ≈ 8 区块，宁多勿漏）
+                foreach (var s in structures)
+                    foreach (var (sx, sz, _, _) in engine.FindStructures(s.Type, -regHalf, regHalf))
+                        marks.Add((sx, sz, s.Color));
+                (int X, int Z)? spawn = wantSpawn ? engine.Spawn() : null;
+                return new BiomeRenderData(grid, w, biomeHalf, marks, spawn);
+            });
+
+            if (data is null)
             {
                 TxtStatus.Text = string.Format(
                     (string?)TryFindResource("S.Tool.BiomeEngineFail") ?? "cubiomes 引擎初始化失败（版本或种子无效）：{0}",
@@ -169,90 +415,350 @@ public partial class SeedMapTool : UserControl
                 return;
             }
 
-            // 区块半径 → biome 坐标半径（16 块 / 4 = 4 biome 每区块）；Y 层：地表/洞穴/深处
-            var biomeHalf = radiusChunk * 4;                     // biome 网格半径
-            var w = biomeHalf * 2;
-            var yLayer = int.TryParse((CbYLayer.SelectedItem as ComboBoxItem)?.Tag as string, out var yl) ? yl : 64;
-            _biomeRadiusBlocks = radiusChunk * 16;               // 方块半径
-            var grid = engine.GenBiomeGrid(4, -biomeHalf, yLayer, -biomeHalf, w, w);
+            var result = data.Value;
+            var (grid, w, biomeHalf, marks, spawn) =
+                (result.Grid, result.W, result.BiomeHalf, result.Marks, result.Spawn);
             _biomeGrid = grid;
             _biomeHalf = biomeHalf;
-            _biomeY = yLayer;
-            _biomeRadiusBlocks = radiusChunk * 16;               // 方块半径
+            _biomeRadiusBlocks = radiusChunk * 16;
+            _spawn = wantSpawn ? spawn : null;
+            _marks = marks;
 
-            // 位图：1 biome = BiomePx 像素
-            const int BiomePx = 4;
-            var bmp = new WriteableBitmap(w * BiomePx, w * BiomePx, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null);
-            var stride = w * BiomePx * 4;
-            var pixels = new uint[w * BiomePx * w * BiomePx];
-            for (var bz = 0; bz < w; bz++)
-                for (var bx = 0; bx < w; bx++)
-                {
-                    var color = BiomePalette.ColorBgra(grid[bz * w + bx]);
-                    for (var py = 0; py < BiomePx; py++)
-                    {
-                        var rowBase = (bz * BiomePx + py) * stride / 4 + bx * BiomePx;
-                        for (var px = 0; px < BiomePx; px++)
-                            pixels[rowBase + px] = color;
-                    }
-                }
-
-            // 结构标记叠加（画进位图：外白内彩 2px 方点，直径 6px）
-            var structureCount = 0;
-            var regHalf = radiusChunk / 8 + 1; // 结构区域坐标范围
-            foreach (var (type, name, color) in HmStructures.Common)
-            {
-                foreach (var (sx, sz, _, _) in CubiomesEngine.FindStructures(type, engine.McVersion, seed, -regHalf, regHalf))
-                {
-                    var px = (sx + _biomeRadiusBlocks) * BiomePx / 4 - 3;
-                    var pz = (sz + _biomeRadiusBlocks) * BiomePx / 4 - 3;
-                    if (px < 0 || pz < 0 || px + 6 >= w * BiomePx || pz + 6 >= w * BiomePx) continue;
-                    for (var dy = -1; dy <= 6; dy++)
-                        for (var dx = -1; dx <= 6; dx++)
-                        {
-                            if (dx < 0 || dx > 5 || dy < 0 || dy > 5) continue; // 1px 白边
-                            var edge = dx == 0 || dy == 0 || dx == 5 || dy == 5;
-                            var gx = px + dx; var gz = pz + dy;
-                            if (gx < 0 || gz < 0 || gx >= w * BiomePx || gz >= w * BiomePx) continue;
-                            pixels[gz * stride / 4 + gx] = edge ? 0xFFFFFFFFu : color;
-                        }
-                    structureCount++;
-                }
-            }
-
-            bmp.WritePixels(new Int32Rect(0, 0, w * BiomePx, w * BiomePx), pixels, stride, 0);
-            SeedMapImage.Source = bmp;
-            SeedMapScale.ScaleX = SeedMapScale.ScaleY = 1;
-            SeedMapTranslate.X = SeedMapTranslate.Y = 0;
+            // 位图与覆盖层统一重建（v0.16.23 抽出 RenderOverlays：点击高亮 /
+            // 结构悬停等交互复用同一渲染管线，无需重新跑引擎）
+            RenderOverlays();
+            // 定位聚焦路径保留 FocusBlock 设好的视图，其余路径回到默认视图
+            if (_skipViewReset) _skipViewReset = false;
+            else ResetView();
             SeedMapHost.Visibility = Visibility.Visible;
-            TxtSeedPos.Visibility = Visibility.Visible;
-            TxtSeedPos.Text = "";
+            SidePanel.Visibility = Visibility.Visible;
+            ChkSpawn.Visibility = _dim == CubiomesEngine.DimOverworld
+                ? Visibility.Visible : Visibility.Collapsed;
             TxtStatus.Text = string.Format(
                 (string?)TryFindResource("S.Tool.BiomeStats") ?? "已渲染 {0}×{1} 生物群系网格 · 检测到结构 {2} 处（圆点标记）",
-                w, w, structureCount) + "\n" +
-                ((string?)TryFindResource("S.Tool.BiomeLegend") ?? "");
+                w, w, _lastStructureCount);
+            if (_lastStructureCount > 0 && structures.Length > 0)
+                TxtStatus.Text += " · " + string.Join("、", structures.Select(s => s.Name));
         }
         catch (Exception ex)
         {
             TxtStatus.Text = string.Format(
                 (string?)TryFindResource("S.Tool.BiomeEngineFail") ?? "cubiomes 引擎初始化失败（版本或种子无效）：{0}", ex.Message);
         }
+        finally
+        {
+            _rendering = false;
+            BtnGenerate.IsEnabled = true;
+        }
     }
 
-    /// <summary>宿主坐标 → 底图区块坐标（含变换反解与越界判定）。</summary>
+    private int BlockToPx(int block) => block + _biomeRadiusBlocks;
+
+    // ---------- v0.16.23：对齐 wkd.gg 的地图交互（点击高亮 biome / 结构悬停识别） ----------
+
+    private List<(int X, int Z, uint Color)> _marks = new(); // 结构标记缓存（悬停识别用）
+    private int? _highlightBiome;                             // 点击选中的 biome id（null = 无高亮）
+    private int _lastStructureCount;
+    private Point _downPos;      // MouseDown 位置（区分点击与拖动）
+    private bool _dragged;
+
+    /// <summary>
+    /// 从缓存的 _biomeGrid 重建位图 + 全部覆盖层（结构标记 / 出生点 / 定位准星 /
+    /// biome 高亮）。UI 线程毫秒级完成，无需重跑 cubiomes 引擎。
+    /// </summary>
+    private void RenderOverlays()
+    {
+        if (_biomeGrid is null) return;
+        const int BiomePx = 4;
+        var w = _biomeHalf * 2;
+        var bmpW = w * BiomePx;
+        var bmp = new WriteableBitmap(bmpW, bmpW, 96, 96, PixelFormats.Bgra32, null);
+        var stride = bmpW * 4;
+        var pixels = new uint[bmpW * bmpW];
+        var highlight = _highlightBiome;
+        for (var bz = 0; bz < w; bz++)
+            for (var bx = 0; bx < w; bx++)
+            {
+                var id = _biomeGrid[bz * w + bx];
+                var color = BiomePalette.ColorBgra(id);
+                if (highlight is { } hb && id == hb)
+                    color = BlendWhite(color, 0.45); // 与 wkd.gg 一致：选中群系整体提亮
+                for (var py = 0; py < BiomePx; py++)
+                {
+                    var rowBase = (bz * BiomePx + py) * stride / 4 + bx * BiomePx;
+                    for (var px = 0; px < BiomePx; px++)
+                        pixels[rowBase + px] = color;
+                }
+            }
+
+        _lastStructureCount = 0;
+        foreach (var (sx, sz, c) in _marks)
+            DrawMarker(pixels, stride, bmpW, BlockToPx(sx), BlockToPx(sz), c, ref _lastStructureCount);
+        if (_spawn is { } sp)
+            DrawCross(pixels, stride, bmpW, BlockToPx(sp.X), BlockToPx(sp.Z), unchecked((uint)SpawnMarkerColor));
+        if (_findHit is { } fh && _findName.Length > 0)
+            DrawCross(pixels, stride, bmpW, BlockToPx(fh.X), BlockToPx(fh.Z), 0xFFFF20D0, ring: true);
+
+        bmp.WritePixels(new Int32Rect(0, 0, bmpW, bmpW), pixels, stride, 0);
+        SeedMapImage.Source = bmp;
+    }
+
+    /// <summary>BGRA 颜色与白色按 t 比例混合（提亮高亮）。</summary>
+    private static uint BlendWhite(uint bgra, double t)
+    {
+        var r = (int)(bgra & 0xFF); var g = (int)((bgra >> 8) & 0xFF);
+        var b = (int)((bgra >> 16) & 0xFF);
+        int L(int c) => Math.Min(255, (int)(c + (255 - c) * t));
+        return unchecked((uint)(0xFF000000 | (L(b) << 16) | (L(g) << 8) | L(r)));
+    }
+
+    /// <summary>图片像素坐标（含拖动/缩放换算）→ 图内像素，出界返回 null。</summary>
+    private Point? ImagePxAt(Point hostPos)
+    {
+        if (SeedMapImage.Source is not BitmapSource bmp) return null;
+        var px = (hostPos.X - SeedMapTranslate.X) / SeedMapScale.ScaleX;
+        var py = (hostPos.Y - SeedMapTranslate.Y) / SeedMapScale.ScaleY;
+        if (px < 0 || py < 0 || px >= bmp.PixelWidth || py >= bmp.PixelHeight) return null;
+        return new Point(px, py);
+    }
+
+    /// <summary>悬停点附近的结构（图内 10px 容差），用于光标行显示结构名。</summary>
+    private (int X, int Z, string Name)? StructureAt(Point imgPx)
+    {
+        (int X, int Z, string Name)? best = null;
+        double bestD = 100; // 10px 平方
+        foreach (var (sx, sz, color) in _marks)
+        {
+            var dx = BlockToPx(sx) - imgPx.X;
+            var dz = BlockToPx(sz) - imgPx.Y;
+            var d = dx * dx + dz * dz;
+            if (d >= bestD) continue;
+            bestD = d;
+            // 标记颜色 → 结构名（CheckedStructures 的颜色与 CurrentStructures 一一对应）
+            var name = CurrentStructures.FirstOrDefault(x => x.Color == color).Name ?? "";
+            best = (sx, sz, name);
+        }
+        return best;
+    }
+
+    /// <summary>画 6px 外白内彩方点标记（与 v0.16.14 视觉一致）。</summary>
+    private void DrawMarker(uint[] pixels, int stride, int bmpW, int px, int pz, uint color, ref int count)
+    {
+        px -= 3; pz -= 3;
+        for (var dy = -1; dy <= 6; dy++)
+            for (var dx = -1; dx <= 6; dx++)
+            {
+                if (dx < 0 || dx > 5 || dy < 0 || dy > 5) continue; // 1px 白边
+                var edge = dx == 0 || dy == 0 || dx == 5 || dy == 5;
+                var gx = px + dx; var gz = pz + dy;
+                if (gx < 0 || gz < 0 || gx >= bmpW || gz >= bmpW) continue;
+                pixels[gz * stride / 4 + gx] = edge ? 0xFFFFFFFFu : color;
+            }
+        count++;
+    }
+
+    /// <summary>画十字准星（出生点 / 定位结果）：8px 十字 + 可选光环。</summary>
+    private void DrawCross(uint[] pixels, int stride, int bmpW, int px, int pz, uint color, bool ring = false)
+    {
+        for (var d = -5; d <= 5; d++)
+        {
+            SetPx(pixels, stride, bmpW, px + d, pz, color);
+            SetPx(pixels, stride, bmpW, px, pz + d, color);
+        }
+        if (ring)
+            for (var a = 0; a < 24; a++)
+            {
+                var ang = a * Math.PI / 12;
+                SetPx(pixels, stride, bmpW,
+                    px + (int)Math.Round(Math.Cos(ang) * 8),
+                    pz + (int)Math.Round(Math.Sin(ang) * 8), color);
+            }
+    }
+
+    private static void SetPx(uint[] pixels, int stride, int bmpW, int x, int y, uint color)
+    {
+        if (x < 0 || y < 0 || x >= bmpW || y >= bmpW) return;
+        pixels[y * stride / 4 + x] = color;
+    }
+
+    // ---------- 定位最近结构 ----------
+
+    private void BtnFind_Click(object sender, RoutedEventArgs e)
+    {
+        if (SeedMapHost.Visibility != Visibility.Visible || !_biomeMode)
+        {
+            TxtStatus.Text = (string?)TryFindResource("S.Tool.SeedFirst") ?? "请先生成种子地图。";
+            return;
+        }
+        var name = CbFindType.SelectedItem as string;
+        var s = CurrentStructures.FirstOrDefault(x => x.Name == name);
+        if (s.Name is null)
+        {
+            TxtStatus.Text = (string?)TryFindResource("S.Tool.SeedFirst") ?? "请先生成种子地图。";
+            return;
+        }
+        var versionString = SelectedVersion();
+        try
+        {
+            using var engine = CubiomesEngine.Create(versionString, _seed, dim: _dim);
+            if (engine is null) return;
+            var centerReg = _biomeRadiusBlocks / 16 / 16; // 近似区域中心（区域 ≈ 16 区块）
+            var hit = engine.FindNearestStructure(s.Type, centerReg, centerReg, 24);
+            _findName = s.Name;
+            _findHit = hit;
+            if (hit is null)
+            {
+                TxtFindResult.Text = string.Format(
+                    (string?)TryFindResource("S.Tool.FindNone") ?? "半径 768 格内未找到 {0}", s.Name);
+                return;
+            }
+            TxtFindResult.Text = string.Format(
+                (string?)TryFindResource("S.Tool.FindResult") ?? "最近 {0}：({1}, {2})（方块坐标）",
+                s.Name, hit.Value.X, hit.Value.Z);
+            // 视图聚焦该结构（放大 ×4 并居中），然后重画（含准星）
+            // v0.16.22：标记聚焦路径 —— 重渲染时不再重置视图（此前 FocusBlock
+            // 设好的缩放/居中会被渲染尾部的 ResetView 立刻抹掉，"聚焦"从未生效）
+            _skipViewReset = true;
+            FocusBlock(hit.Value.X, hit.Value.Z);
+            BtnGenerate_Click(this, new RoutedEventArgs());
+        }
+        catch (Exception ex)
+        {
+            TxtStatus.Text = ex.Message;
+        }
+    }
+
+    // ---------- v0.16.22：网页探索器（本地 HTML + cubiomes-wasm，WebView2 渲染） ----------
+
+    private bool _webMode;
+
+    /// <summary>
+    /// 🌐 切换网页探索器：本地 Explorer.html（cubiomes 编译为 WASM）经 WebView2 渲染，
+    /// 交互体验与 wkd.gg 网页一致（3D 地形渲染层的准备路径）。当前种子/版本/维度/Y 经
+    /// URL 参数预填进页面；再点一次回到原生地图。
+    /// </summary>
+    private async void BtnWebMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (SeedMapHost.Visibility != Visibility.Visible)
+        {
+            TxtStatus.Text = (string?)TryFindResource("S.Tool.SeedFirst") ?? "请先生成种子地图。";
+            return;
+        }
+        if (!_webMode)
+        {
+            try
+            {
+                if (WvExplorer.CoreWebView2 is null)
+                {
+                    var userData = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "HardmacroCraft", "WebView2");
+                    var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment
+                        .CreateAsync(userDataFolder: userData);
+                    await WvExplorer.EnsureCoreWebView2Async(env);
+                    // 虚拟域名映射本地 Assets/Web，避免 file:// 限制（wasm/worker 加载需要）
+                    WvExplorer.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                        "hcl.web", Path.Combine(AppContext.BaseDirectory, "Assets", "Web"),
+                        Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
+                }
+                var q = $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
+                WvExplorer.CoreWebView2.Navigate("https://hcl.web/" + q);
+                WvExplorer.Visibility = Visibility.Visible;
+                SeedMapImage.Visibility = Visibility.Collapsed;
+                TxtCursor.Visibility = Visibility.Collapsed;
+                _webMode = true;
+                TxtStatus.Text = (string?)TryFindResource("S.Tool.WebModeOn")
+                    ?? "网页探索器已开启（本地 cubiomes-wasm 渲染）。";
+            }
+            catch (Exception ex)
+            {
+                // v0.17.0：WebView2 缺失兜底 —— 内置本地回环静态服务 + 系统默认浏览器
+                // 打开网页探索器（wasm 需要 http origin，file:// 会被浏览器拦截）。
+                // 不打包 WebView2 运行时（体积 +~200MB），有运行时的机器仍走内嵌渲染。
+                var url = Services.ExplorerFallbackServer.Start(
+                    Path.Combine(AppContext.BaseDirectory, "Assets", "Web"));
+                if (url is not null)
+                {
+                    var q = $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
+                    try
+                    {
+                        System.Diagnostics.Process.Start(
+                            new System.Diagnostics.ProcessStartInfo(url + q) { UseShellExecute = true });
+                        TxtStatus.Text = (string?)TryFindResource("S.Tool.WebBrowserFallback")
+                            ?? "未检测到 WebView2 运行时，已在系统浏览器打开网页探索器。";
+                    }
+                    catch (Exception launchEx)
+                    {
+                        TxtStatus.Text = string.Format(
+                            (string?)TryFindResource("S.Tool.WebNoRuntime") ?? "WebView2 运行时不可用：{0}",
+                            ex.Message);
+                        Services.BootLogger.Error("网页探索器浏览器兜底失败: " + Services.BootLogger.Format(launchEx));
+                    }
+                }
+                else
+                {
+                    TxtStatus.Text = string.Format(
+                        (string?)TryFindResource("S.Tool.WebNoRuntime") ?? "WebView2 运行时不可用：{0}", ex.Message);
+                }
+                Services.BootLogger.Error("WebView2 初始化失败: " + Services.BootLogger.Format(ex));
+            }
+        }
+        else
+        {
+            WvExplorer.Visibility = Visibility.Collapsed;
+            SeedMapImage.Visibility = Visibility.Visible;
+            TxtCursor.Visibility = Visibility.Visible;
+            _webMode = false;
+            TxtStatus.Text = (string?)TryFindResource("S.Tool.WebModeOff") ?? "已回到原生地图。";
+        }
+    }
+
+    /// <summary>把视图平移到指定方块坐标（缩放 ×4 居中）。</summary>
+    private void FocusBlock(int bx, int bz)
+    {
+        if (SeedMapImage.Source is not BitmapSource) return;
+        SeedMapScale.ScaleX = SeedMapScale.ScaleY = 4;
+        var px = BlockToPx(bx);
+        var pz = BlockToPx(bz);
+        SeedMapTranslate.X = SeedMapHost.ActualWidth / 2 - px * 4;
+        SeedMapTranslate.Y = SeedMapHost.ActualHeight / 2 - pz * 4;
+    }
+
+    // ---------- 视图交互（拖动 / 缩放 / 光标） ----------
+
+    private void ResetView()
+    {
+        SeedMapScale.ScaleX = SeedMapScale.ScaleY = 1;
+        SeedMapTranslate.X = SeedMapTranslate.Y = 0;
+    }
+
+    /// <summary>清除定位结果（换种子 / 重置视图时）。</summary>
+    private void ClearFind()
+    {
+        _findHit = null;
+        _findName = "";
+        TxtFindResult.Text = "";
+    }
+
     private (int ChunkX, int ChunkZ)? ChunkAt(Point hostPos)
     {
         if (SeedMapImage.Source is not BitmapSource bmp) return null;
         var px = (hostPos.X - SeedMapTranslate.X) / SeedMapScale.ScaleX;
         var py = (hostPos.Y - SeedMapTranslate.Y) / SeedMapScale.ScaleY;
+        if (px < 0 || py < 0 || px >= bmp.PixelWidth || py >= bmp.PixelHeight) return null;
+        if (_biomeMode)
+        {
+            var bx = (int)(px * _biomeRadiusBlocks / bmp.PixelWidth);
+            var bz = (int)(py * _biomeRadiusBlocks / bmp.PixelHeight);
+            return (bx / 16, bz / 16);
+        }
         var size = _seedRadius * 2 + 1;
         var cx = (int)Math.Floor(px / ChunkPx);
         var cz = (int)Math.Floor(py / ChunkPx);
-        if (cx < 0 || cz < 0 || cx >= size || cz >= size || px < 0 || py < 0) return null;
+        if (cx < 0 || cz < 0 || cx >= size || cz >= size) return null;
         return (cx - _seedRadius, cz - _seedRadius);
     }
 
-    /// <summary>把平移量夹在「图像始终与宿主有交集」的范围内（拖丢不迷路）。</summary>
     private void ClampTranslate()
     {
         if (SeedMapImage.Source is not BitmapSource bmp) return;
@@ -270,7 +776,9 @@ public partial class SeedMapTool : UserControl
     {
         if (SeedMapHost.Visibility != Visibility.Visible) return;
         _panning = true;
-        _dragStart = e.GetPosition(SeedMapHost);
+        _dragged = false;
+        _downPos = e.GetPosition(SeedMapHost);
+        _dragStart = _downPos;
         _transStart = new System.Windows.Vector(SeedMapTranslate.X, SeedMapTranslate.Y);
         SeedMapHost.CaptureMouse();
     }
@@ -278,33 +786,38 @@ public partial class SeedMapTool : UserControl
     private void SeedMap_MouseMove(object sender, MouseEventArgs e)
     {
         if (SeedMapHost.Visibility != Visibility.Visible) return;
-        if (ChunkAt(e.GetPosition(SeedMapHost)) is var (cx, cz))
+        var hostPos = e.GetPosition(SeedMapHost);
+        var cursorInfo = "";
+        if (ChunkAt(hostPos) is var (cx, cz))
         {
             var tpl = (string?)TryFindResource("S.Tool.SeedPos") ?? "区块 ({0}, {1}) · 方块 ({2}, {3})";
-            TxtSeedPos.Text = string.Format(tpl, cx, cz, cx * 16, cz * 16);
-            // v0.16.14：生物群系模式下追加 biome 名（从已渲染网格零成本查询）
-            if (_biomeMode && _biomeGrid is not null)
+            cursorInfo = string.Format(tpl, cx, cz, cx * 16, cz * 16);
+            // 生物群系模式：追加 biome 名（从已渲染网格零成本查询）
+            var imgPx = ImagePxAt(hostPos);
+            if (_biomeMode && _biomeGrid is not null && imgPx is { } ip)
             {
-                var px = (cx * 16 + 8 + _biomeRadiusBlocks) / 4;
-                var pz = (cz * 16 + 8 + _biomeRadiusBlocks) / 4;
-                var gx = px + _biomeHalf;
-                var gz = pz + _biomeHalf;
+                var gx = (int)ip.X / 4;
+                var gz = (int)ip.Y / 4;
                 var w = _biomeHalf * 2;
                 if (gx >= 0 && gz >= 0 && gx < w && gz < w)
                 {
                     var id = _biomeGrid[gz * w + gx];
-                    TxtSeedPos.Text = string.Format(
-                        (string?)TryFindResource("S.Tool.BiomePos") ?? "区块 ({0}, {1}) · 方块 ({2}, {3}) · 生物群系：{4}",
-                        cx, cz, cx * 16, cz * 16, BiomePalette.Name(id) + $" (id={id})");
+                    cursorInfo += " · " + BiomePalette.Name(id);
                 }
+                // 悬停结构识别（对齐 wkd.gg：光标行显示最近标记的名字 + 坐标）
+                if (StructureAt(ip) is { } st && st.Name.Length > 0)
+                    cursorInfo += $" · {st.Name} ({st.X}, {st.Z})";
             }
+            TxtCursor.Text = cursorInfo;
         }
         else
         {
-            TxtSeedPos.Text = "";
+            TxtCursor.Text = "";
         }
         if (!_panning) return;
-        var pos = e.GetPosition(SeedMapHost);
+        var pos = hostPos;
+        if (!_dragged && (Math.Abs(pos.X - _downPos.X) > 4 || Math.Abs(pos.Y - _downPos.Y) > 4))
+            _dragged = true;
         SeedMapTranslate.X = _transStart.X + (pos.X - _dragStart.X);
         SeedMapTranslate.Y = _transStart.Y + (pos.Y - _dragStart.Y);
         ClampTranslate();
@@ -312,6 +825,31 @@ public partial class SeedMapTool : UserControl
 
     private void SeedMap_MouseUp(object sender, MouseButtonEventArgs e)
     {
+        // 点击（非拖动）：生物群系模式下切换该群系高亮（对齐 wkd.gg 点击群系选中）
+        if (_panning && !_dragged && _biomeMode && _biomeGrid is not null)
+        {
+            var hostPos = e.GetPosition(SeedMapHost);
+            if (ImagePxAt(hostPos) is { } ip)
+            {
+                var gx = (int)ip.X / 4;
+                var gz = (int)ip.Y / 4;
+                var w = _biomeHalf * 2;
+                if (gx >= 0 && gz >= 0 && gx < w && gz < w)
+                {
+                    var id = _biomeGrid[gz * w + gx];
+                    if (_highlightBiome == id)
+                    {
+                        _highlightBiome = null;
+                    }
+                    else _highlightBiome = id;
+                    RenderOverlays();
+                    var hlName = _highlightBiome is { } h ? BiomePalette.Name(h) : "";
+                    TxtStatus.Text = hlName.Length == 0
+                        ? (string?)TryFindResource("S.Tool.HighlightOff") ?? "已取消群系高亮。"
+                        : string.Format((string?)TryFindResource("S.Tool.HighlightOn") ?? "已高亮群系：{0}", hlName);
+                }
+            }
+        }
         _panning = false;
         SeedMapHost.ReleaseMouseCapture();
     }
@@ -340,9 +878,11 @@ public partial class SeedMapTool : UserControl
 
     private void BtnSeedReset_Click(object sender, RoutedEventArgs e)
     {
-        SeedMapScale.ScaleX = SeedMapScale.ScaleY = 1;
-        SeedMapTranslate.X = SeedMapTranslate.Y = 0;
+        ResetView();
+        ClearFind();
     }
+
+    // ---------- 导出（带水印） ----------
 
     private void BtnSeedBig_Click(object sender, RoutedEventArgs e)
     {
@@ -356,12 +896,40 @@ public partial class SeedMapTool : UserControl
             Directory.CreateDirectory(HorizonService.DownloadDir);
             var path = Path.Combine(HorizonService.DownloadDir,
                 $"HmSeedMap-{_seed}-{DateTime.Now:yyyyMMdd-HHmmss}.png");
+
+            // 水印：seed / 版本 / 维度 / Y 层（对齐 wkd.gg 导出图）
+            var versionString = SelectedVersion();
+            var dimText = _biomeMode
+                ? (string?)(RbNether.IsChecked == true ? TryFindResource("S.Tool.DimNether")
+                    : RbEnd.IsChecked == true ? TryFindResource("S.Tool.DimEnd")
+                    : TryFindResource("S.Tool.DimOverworld")) ?? ""
+                : (string?)TryFindResource("S.Tool.SlimeMode") ?? "";
+            var info = _biomeMode
+                ? $"seed={_seed} · {versionString} · {dimText} · Y={_biomeY}"
+                : $"seed={_seed} · ±{_seedRadius} 区块";
+            var watermark = $"Hardmacro Craft 世界探索器 · {info}";
+
+            const double dpi = 96;
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawImage(bmp, new Rect(0, 0, bmp.PixelWidth, bmp.PixelHeight));
+                var text = new FormattedText(watermark, CultureInfo.CurrentCulture,
+                    FlowDirection.LeftToRight, new Typeface("Consolas, Microsoft YaHei UI"),
+                    14, Brushes.White, 1.25);
+                var bgRect = new Rect(6, bmp.PixelHeight - text.Height - 10, text.Width + 12, text.Height + 8);
+                dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), null, bgRect);
+                dc.DrawText(text, new Point(12, bmp.PixelHeight - text.Height - 6));
+            }
+            var rtb = new RenderTargetBitmap(bmp.PixelWidth, bmp.PixelHeight, dpi, dpi, PixelFormats.Pbgra32);
+            rtb.Render(visual);
+
             var enc = new PngBitmapEncoder();
-            enc.Frames.Add(BitmapFrame.Create(bmp));
+            enc.Frames.Add(BitmapFrame.Create(rtb));
             using var fs = File.Create(path);
             enc.Save(fs);
             var title = (string?)TryFindResource("S.Tool.SlimeTitle") ?? "种子地图";
-            MapViewerWindow.Show(Window.GetWindow(this), path, $"{title} · seed={_seed} · ±{_seedRadius} 区块");
+            MapViewerWindow.Show(Window.GetWindow(this), path, $"{title} · {info}");
         }
         catch (Exception ex)
         {

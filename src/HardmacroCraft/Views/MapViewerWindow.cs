@@ -21,10 +21,13 @@ public static class MapViewerWindow
                     System.IO.Path.GetFileNameWithoutExtension(pngPath),
             Width = 900,
             Height = 640,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
             ExtendsContentIntoTitleBar = true,
+            ShowInTaskbar = true,
+            // v0.16.22：统一窗口图标（此前任务栏显示默认泛型图标）
+            Icon = Views.Tools.ToolHostWindow.LoadAppIcon(),
         };
-        if (owner?.IsLoaded == true) win.Owner = owner; else win.Owner = App.Current.MainWindow;
+        // v0.16.21：独立窗口（不再强制挂 Owner，可与启动器分开使用）
 
         var img = new Image
         {

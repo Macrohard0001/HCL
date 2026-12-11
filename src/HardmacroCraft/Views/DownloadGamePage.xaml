@@ -26,7 +26,7 @@
         </StackPanel>
 
         <!-- ============ 原版：PCL 式版本浏览器（v0.1.8：列表撑满剩余空间，仅列表内滚） ============ -->
-        <Border Grid.Row="1" Style="{StaticResource HmCard}">
+        <Border Grid.Row="1" Style="{DynamicResource HmCard}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -74,7 +74,7 @@
                 <!-- 版本列表（撑满剩余空间，仅列表内滚；v0.1.8 列表虚拟化回收） -->
                 <ListBox Grid.Row="2" x:Name="LstVanilla" MinHeight="180"
                          VirtualizingPanel.VirtualizationMode="Recycling"
-                         Style="{StaticResource HmListBox}"
+                         Style="{DynamicResource HmListBox}"
                          BorderThickness="0" Background="{DynamicResource ControlFillColorDefaultBrush}"
                          SelectionMode="Single" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
@@ -86,7 +86,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
-                                <Border Width="34" Height="34" CornerRadius="8" Grid.Column="0"
+                                <Border Width="34" Height="34" CornerRadius="{DynamicResource HmCornerRadius8}" Grid.Column="0"
                                         Background="{DynamicResource SubtleFillColorTertiaryBrush}">
                                     <!-- PCL 式草方块图标 -->
                                     <Image Source="/Assets/grass.jpg" Width="26" Height="26"
@@ -99,19 +99,19 @@
                                                    VerticalAlignment="Center"
                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                         <!-- 类型徽章（正式 / 快照 / 远古） -->
-                                        <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                        <Border CornerRadius="{DynamicResource HmCornerRadius4}" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
                                                 Background="{Binding TypeBadgeBg}" BorderBrush="{Binding TypeBadgeFg}"
                                                 BorderThickness="1">
                                             <TextBlock Text="{Binding TypeText}" FontSize="10.5"
                                                        Foreground="{Binding TypeBadgeFg}" />
                                         </Border>
-                                        <Border CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        <Border CornerRadius="{DynamicResource HmCornerRadius4}" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
                                                 Background="#3327C93F" BorderBrush="#27C93F" BorderThickness="1"
                                                 Visibility="{Binding LatestVisibility}">
                                             <TextBlock Text="{DynamicResource S.Dl.BadgeLatest}" FontSize="10.5"
                                                        Foreground="#2FD155" />
                                         </Border>
-                                        <Border CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        <Border CornerRadius="{DynamicResource HmCornerRadius4}" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
                                                 Background="{DynamicResource SubtleFillColorTertiaryBrush}"
                                                 BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                                                 BorderThickness="1" Visibility="{Binding InstalledVisibility}">
@@ -152,7 +152,7 @@
 
         <!-- v0.15.0：居中加载过渡层（指示器页面居中，替代底部旋转指示器） -->
         <Border Grid.Row="1" x:Name="PnlLoading" Visibility="Collapsed"
-                Background="{DynamicResource ApplicationBackgroundBrush}" Opacity="0.82" CornerRadius="10"
+                Background="{DynamicResource ApplicationBackgroundBrush}" Opacity="0.82" CornerRadius="{DynamicResource HmCornerRadius10}"
                 KeyboardNavigation.TabNavigation="None" Focusable="False">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                 <ui:ProgressRing Width="42" Height="42" IsIndeterminate="True" />

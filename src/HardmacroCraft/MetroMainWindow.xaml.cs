@@ -28,6 +28,7 @@ public partial class MetroMainWindow : MetroWindow, IBackNavigation
     public MetroMainWindow()
     {
         InitializeComponent();
+        FluentDialog.ApplyMetroChrome(this);
         // 记忆上次关闭时的最大化状态（与 Fluent 壳一致，尺寸始终默认 960×540）
         if (AppSettings.Instance.WindowMaximized)
             WindowState = WindowState.Maximized;
@@ -94,7 +95,38 @@ public partial class MetroMainWindow : MetroWindow, IBackNavigation
         };
 
         // v0.16.7：运行中深浅色切换（设置页 / 跟随系统）同步窗控钮样式
-        App.MetroVariantChanged += _ => SyncWindowButtonsTheme();
+        App.MetroVariantChanged += _ =>
+        {
+            SyncWindowButtonsTheme();
+            AnimateThemeTransition();
+        };
+
+        // v0.17.1：标题栏拖动兜底 —— 用户实测 Metro 壳无法移动窗口。MahApps 的拖动
+        // 依赖模板内 PART_WindowTitleThumb / PART_TitleBar 的 DragDelta 事件链，一旦
+        // 命中被内容遮挡或事件被吞就整体失效。这里在窗口级 Preview 阶段直连 DragMove：
+        // 命中标题栏（≤ TitleBarHeight）且按下点不是按钮时直接开始拖动，与 Thumb 链路
+        // 互不影响（DragMove 是模态移动循环，Thumb 链路后续不会再收到本次拖动）。
+        // 双击最大化保留（ClickCount==2 让位 MahApps）；最大化状态先还原再拖（Win10
+        // 手感），标题栏上自绘 / MahApps 窗控按钮全部排除。
+        PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ClickCount == 2) return;
+            var pos = e.GetPosition(this);
+            if (pos.Y < 0 || pos.Y > TitleBarHeight) return;
+            for (DependencyObject? d = e.OriginalSource as DependencyObject; d is not null;
+                 d = d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                     ? System.Windows.Media.VisualTreeHelper.GetParent(d) : null)
+            {
+                if (d is System.Windows.Controls.Primitives.ButtonBase
+                     or System.Windows.Controls.TextBox
+                     or System.Windows.Controls.ListBox
+                     or System.Windows.Controls.ComboBox) return; // 可交互控件不拖动
+            }
+            e.Handled = true;
+            if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal;
+            try { DragMove(); }
+            catch (InvalidOperationException) { /* 鼠标状态竞态安全忽略 */ }
+        };
 
         // v0.16.12：侧栏滚轮直连 —— 不再依赖"内层 ListBox 空滚轮器让位 → 外层
         // PaneScroll 兜底"的多级事件链（v0.16.1 / v0.16.4 两次修复后用户实测仍有
@@ -103,11 +135,12 @@ public partial class MetroMainWindow : MetroWindow, IBackNavigation
         PaneBorder.PreviewMouseWheel += (_, e) =>
         {
             if (PaneScroll.ScrollableHeight <= 0 || e.Delta == 0) return;
-            var step = e.Delta / 120.0 * 90.0; // 与全局默认 90px/格 同手感
-            PaneScroll.ScrollToVerticalOffset(
-                Math.Clamp(PaneScroll.VerticalOffset - step, 0, PaneScroll.ScrollableHeight));
+            App.ScrollSidebarByWheel(PaneScroll, e.Delta);
             e.Handled = true;
         };
+        // 本轮：同一窗格接管纵向触摸拖动；仅挂 PaneScroll，汉堡按钮与底部
+        // 设置/关于仍走原点击及全局触摸反馈，不被侧栏拖动逻辑覆盖。
+        TouchSupport.EnableSidebarTouch(PaneScroll, _ => PaneScroll);
 
         // fix7：Esc 返回主页（与 Fluent 壳同款）
         PreviewKeyDown += (_, e) =>
@@ -118,6 +151,7 @@ public partial class MetroMainWindow : MetroWindow, IBackNavigation
             { Services.BootLogger.Error("Esc 返回主页导航失败: " + Services.BootLogger.Format(navEx)); }
             _suppressNavSelection = true;
             NavList.SelectedItem = null;
+            DownloadNav.SelectedItem = null;
             FooterNav.SelectedItem = null;
             _suppressNavSelection = false;
         };
@@ -127,21 +161,25 @@ public partial class MetroMainWindow : MetroWindow, IBackNavigation
     private void NavList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressNavSelection) return;
-        if ((sender as ListBox)?.SelectedItem is ListBoxItem { Tag: Type pageType })
+        if (sender is not ListBox nav || nav.SelectedItem is not ListBoxItem { Tag: Type pageType }) return;
+        if (nav == DownloadNav) DownloadExpander.IsExpanded = true;
+        try { Navigate(pageType); }
+        catch (Exception navEx)
         {
-            try { Navigate(pageType); }
-            catch (Exception navEx)
-            {
-                Services.BootLogger.Error(
-                    $"Metro 壳导航失败 [{pageType.Name}]: " + Services.BootLogger.Format(navEx));
-                ShowNavError(pageType, navEx); // v0.16.12：内容区给出可见错误，不再无提示留白
-            }
-            // 两个列表互斥选中（同页在另一列表保持空选）
-            var other = sender == NavList ? FooterNav : NavList;
-            _suppressNavSelection = true;
-            other.SelectedItem = null;
-            _suppressNavSelection = false;
+            Services.BootLogger.Error(
+                $"Metro 壳导航失败 [{pageType.Name}]: " + Services.BootLogger.Format(navEx));
+            ShowNavError(pageType, navEx);
         }
+
+        // 主导航 / 下载子导航 / 底栏三处选中态互斥，避免留下多个蓝色指示条。
+        _suppressNavSelection = true;
+        try
+        {
+            if (nav != NavList) NavList.SelectedItem = null;
+            if (nav != DownloadNav) DownloadNav.SelectedItem = null;
+            if (nav != FooterNav) FooterNav.SelectedItem = null;
+        }
+        finally { _suppressNavSelection = false; }
     }
 
     /// <summary>按类型加载页面（缓存实例；失败落日志，内容区不留白无提示）。</summary>
@@ -233,6 +271,7 @@ public partial class MetroMainWindow : MetroWindow, IBackNavigation
     {
         try
         {
+            if (!SystemParameters.ClientAreaAnimation) return;
             var ease = new System.Windows.Media.Animation.CubicEase
             { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
             page.BeginAnimation(UIElement.OpacityProperty,
@@ -240,8 +279,26 @@ public partial class MetroMainWindow : MetroWindow, IBackNavigation
                 { EasingFunction = ease });
             var tt = new System.Windows.Media.TranslateTransform();
             page.RenderTransform = tt;
+            tt.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(200))
+                { EasingFunction = ease });
             tt.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
-                new System.Windows.Media.Animation.DoubleAnimation(16, 0, TimeSpan.FromMilliseconds(220))
+                new System.Windows.Media.Animation.DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(220))
+                { EasingFunction = ease });
+        }
+        catch { }
+    }
+
+    /// <summary>深浅色切换后的短促淡化，避免实色画刷替换产生刺眼跳变。</summary>
+    private void AnimateThemeTransition()
+    {
+        if (!AppSettings.Instance.PageTransitions || !SystemParameters.ClientAreaAnimation) return;
+        try
+        {
+            var ease = new System.Windows.Media.Animation.CubicEase
+            { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+            ThemeTransitionOverlay.BeginAnimation(UIElement.OpacityProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(0.28, 0, TimeSpan.FromMilliseconds(160))
                 { EasingFunction = ease });
         }
         catch { }
@@ -255,7 +312,23 @@ public partial class MetroMainWindow : MetroWindow, IBackNavigation
     private void Hamburger_Click(object sender, RoutedEventArgs e)
     {
         var expanded = (sender as ToggleButton)?.IsChecked != false;
-        PaneBorder.Width = expanded ? 224 : 48;
+        var target = expanded ? 224.0 : 48.0;
+        if (!AppSettings.Instance.PageTransitions || !SystemParameters.ClientAreaAnimation)
+        {
+            PaneBorder.Width = target;
+            return;
+        }
+        try
+        {
+            PaneBorder.BeginAnimation(FrameworkElement.WidthProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(
+                    PaneBorder.ActualWidth, target, TimeSpan.FromMilliseconds(160))
+                {
+                    EasingFunction = new System.Windows.Media.Animation.CubicEase
+                    { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+                });
+        }
+        catch { PaneBorder.Width = target; }
     }
 
     /// <summary>
@@ -292,6 +365,14 @@ public partial class MetroMainWindow : MetroWindow, IBackNavigation
             var dark = App.CurrentDarkVariant;
             if (WindowButtonCommands.Theme != (dark ? "Dark" : "Light"))
                 WindowButtonCommands.Theme = dark ? "Dark" : "Light";
+
+            // v0.17.1：字形颜色跟随深浅色 —— MahApps 隐式样式在 ShowTitleBar=True 时把
+            // WindowButtonCommands.Foreground 固定成 IdealForeground（恒白，为深色标题栏
+            // 设计），浅色模式白字形贴白底几乎不可见（用户实测）。改为引用 MetroSkin
+            // 变体键，随主题热切换；close 悬停红底白字是 Button 自身样式触发器（优先级
+            // 高于继承值），不受此影响。
+            WindowButtonCommands.SetResourceReference(
+                System.Windows.Controls.Control.ForegroundProperty, "TextFillColorPrimaryBrush");
         }
         catch (Exception ex)
         { Services.BootLogger.Error("窗控钮样式切换失败: " + Services.BootLogger.Format(ex)); }

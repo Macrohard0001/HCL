@@ -109,7 +109,7 @@ public static class ModVersionWindow
         var (bg, fg) = ReleaseBrushes(row.ReleaseType);
         var badge = new Border
         {
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = App.ThemedCornerRadius(4),
             Padding = new Thickness(8, 2, 8, 2),
             Margin = new Thickness(0, 0, 10, 0),
             VerticalAlignment = VerticalAlignment.Center,
