@@ -310,6 +310,8 @@
     <sys:String x:Key="S.Ver.Rename">重命名</sys:String>
     <sys:String x:Key="S.Ver.Copy">复制版本</sys:String>
     <sys:String x:Key="S.Ver.Delete">删除版本</sys:String>
+    <sys:String x:Key="S.Ver.GameRoot">游戏目录</sys:String>
+    <sys:String x:Key="S.Ver.OpenGameRoot">打开游戏目录</sys:String>
     <sys:String x:Key="S.Ver.Launch">启动游戏</sys:String>
     <sys:String x:Key="S.Ver.Settings">版本设置</sys:String>
     <sys:String x:Key="S.Ver.SearchPh">搜索版本（输入关键词过滤）</sys:String>
@@ -374,6 +376,13 @@
     <sys:String x:Key="S.Set.ThemeStyle">主题风格</sys:String>
     <sys:String x:Key="S.Set.ThemeStyleFluent">Fluent（Win11 · 云母圆角）</sys:String>
     <sys:String x:Key="S.Set.ThemeStyleMetro">Metro（Win10 怀旧 · 直角经典蓝）</sys:String>
+    <!-- v0.18.0：Fluent 壳窗体材质 -->
+    <sys:String x:Key="S.Set.Material">窗体材质（Fluent）</sys:String>
+    <sys:String x:Key="S.Set.MaterialMica">传统（Mica 云母）</sys:String>
+    <sys:String x:Key="S.Set.MaterialAcrylic">亚克力</sys:String>
+    <sys:String x:Key="S.Set.MaterialBlur">毛玻璃</sys:String>
+    <sys:String x:Key="S.Set.MaterialLiquid">液态玻璃（近似）</sys:String>
+    <sys:String x:Key="S.Set.MaterialHint">仅 Fluent 风格生效，切换立即保存；毛玻璃 / 液态玻璃走系统私有接口，个别环境不支持时保持原材质。液态玻璃为增强亚克力近似实现（Win11 暂无官方液态玻璃 API）。</sys:String>
     <sys:String x:Key="S.Set.Behavior">启动行为</sys:String>
     <sys:String x:Key="S.Set.GameRoot">游戏目录（.minecraft）</sys:String>
     <sys:String x:Key="S.Set.GameRootHint">默认位于启动器同目录，随目录一起携带。</sys:String>

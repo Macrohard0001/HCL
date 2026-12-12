@@ -73,6 +73,12 @@ public class AppSettings
     /// <summary>v0.15.3：主题风格（与深浅色正交叠加）——
     /// "fluent"（默认，Win11 云母 / 圆角）/ "metro"（Win10 怀旧：直角 + 经典蓝 #0078D7 + 不透明窗体）。</summary>
     public string ThemeStyle { get; set; } = "fluent";
+    /// <summary>
+    /// v0.18.0：Fluent 壳窗体材质（Metro 壳固定不透明，不受此设置影响）——
+    /// "mica"（默认，传统云母）/ "acrylic"（亚克力）/ "blur"（毛玻璃，DWM 模糊）/ "liquid"（液态玻璃，增强亚克力退化实现）。
+    /// blur / liquid 走 DWM AccentPolicy 私有接口，平台不支持时自动回退 Wpf.Ui 官方材质。
+    /// </summary>
+    public string Material { get; set; } = "mica";
     /// <summary>最近启动的版本（主页快捷启动，最新在前，最多 6 个）。</summary>
     public List<string> RecentVersions { get; set; } = new();
     /// <summary>关闭时窗口是否处于最大化（记忆窗口状态，尺寸始终默认 960×540）。</summary>

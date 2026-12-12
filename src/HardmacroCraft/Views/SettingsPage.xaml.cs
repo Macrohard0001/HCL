@@ -118,6 +118,10 @@ public partial class SettingsPage : Page
                 if ((string)i.Tag == AppSettings.Instance.Theme) { CmbTheme.SelectedItem = i; break; }
             foreach (ComboBoxItem i in CmbThemeStyle.Items)
                 if ((string)i.Tag == AppSettings.Instance.ThemeStyle) { CmbThemeStyle.SelectedItem = i; break; }
+            // v0.18.0：Fluent 壳窗体材质回显
+            foreach (ComboBoxItem i in CmbMaterial.Items)
+                if ((string)i.Tag == AppSettings.Instance.Material) { CmbMaterial.SelectedItem = i; break; }
+            RefreshMaterialPanel();
             _applyingTheme = false;
             // v0.16.6：滚轮设置（跟随系统 / 手动像素，默认 90px）
             foreach (ComboBoxItem i in CmbWheelMode.Items)
@@ -577,6 +581,24 @@ public partial class SettingsPage : Page
         foreach (ComboBoxItem i in CmbThemeStyle.Items)
             if ((string)i.Tag == oldStyle) { CmbThemeStyle.SelectedItem = i; break; }
         _applyingTheme = false;
+    }
+
+    /// <summary>v0.18.0：Fluent 壳窗体材质（传统 / 亚克力 / 毛玻璃 / 液态玻璃），热切即时生效；
+    /// Metro 壳固定不透明，材质选择禁用。</summary>
+    private void CmbMaterial_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_applyingTheme) return;
+        if (CmbMaterial.SelectedItem is not ComboBoxItem item || item.Tag is not string material) return;
+        AppSettings.Instance.Material = material;
+        AppSettings.Instance.Save();
+        // 重走主题应用：官方材质通道（mica / acrylic）+ DWM 私有层（blur / liquid）一并刷新
+        App.ApplyTheme(AppSettings.Instance.Theme);
+        RefreshMaterialPanel();
+    }
+
+    private void RefreshMaterialPanel()
+    {
+        CmbMaterial.IsEnabled = AppSettings.Instance.ThemeStyle != "metro";
     }
 
     /// <summary>

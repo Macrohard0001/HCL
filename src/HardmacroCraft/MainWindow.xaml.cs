@@ -82,10 +82,20 @@ public partial class MainWindow : FluentWindow, Services.IBackNavigation
                 {
                     var backdrop = AppSettings.Instance.ThemeStyle == "metro"
                         ? Wpf.Ui.Controls.WindowBackdropType.None
-                        : Wpf.Ui.Controls.WindowBackdropType.Mica;
+                        : App.FluentBackdrop;
                     Wpf.Ui.Appearance.SystemThemeWatcher.Watch(this, backdrop, true);
                 }
                 catch { }
+
+                // v0.18.0：blur / liquid 材质在窗体底色被主题置实色后重新透明化
+                if (AppSettings.Instance.ThemeStyle != "metro")
+                    App.ApplyFluentMaterial(this);
+            }
+            else
+            {
+                // v0.18.0：固定深浅色下同样补一次材质（blur / liquid 启动期套用）
+                if (AppSettings.Instance.ThemeStyle != "metro")
+                    App.ApplyFluentMaterial(this);
             }
         };
         // fix7：Esc 返回主页（PCL 同款「返回」）——子页面按 Esc 回到启动页，弹窗不受影响

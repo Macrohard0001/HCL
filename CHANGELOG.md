@@ -2,9 +2,19 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
-## 未发布（规划）
+## v0.18.0
 
-- Fluent 壳材质子主题四选一：传统（Mica 现状）/ 亚克力（Acrylic）/ 毛玻璃（Blur）/ 液态玻璃（Liquid Glass，Win11 新 DWM 材质）。仅限 Fluent 壳，Metro 主题暂时搁置。
+**Fluent 窗体材质四选一 + 侧栏平滑滚动 + 版本管理页游戏目录直达**
+
+### 窗体材质（Fluent 壳，设置 → 外观）
+
+- **四选一材质**：传统（Mica 云母，默认）/ 亚克力（Acrylic）/ 毛玻璃（Win10 式 DWM 模糊）/ 液态玻璃（近似）——下拉切换即时生效并保存，随深浅色热切换自动保持。Mica / Acrylic 走 Wpf.Ui 官方通道；毛玻璃 / 液态玻璃走 DWM AccentPolicy 私有接口，个别环境（远程会话 / 旧系统）不支持时保持原材质不崩。
+- **液态玻璃说明**：调研确认 Win11 至今没有公开的 DWM「液态玻璃」API（官方 SystemBackdrop 仅 Mica / DesktopAcrylic），液态玻璃为增强亚克力（ACCENT_ENABLE_ACRYLICBLURBEHIND + 按深浅色低透明 tint）的视觉近似实现，设置页与双语字符串均有声明。Metro 壳保持 Win10 式不透明，材质设置不参与（Metro 下该下拉禁用）。
+
+### 交互体验
+
+- **侧栏平滑滚动**：侧栏滚轮改走全局 SmoothScroll 平滑引擎（指数逼近，与正文一致），不再是确定性单步跳变（v0.17.0 因顾虑第三方 NavigationView 误判而保守处理，实测共用路径无冲突）。
+- **版本管理页游戏目录直达**（人性化，PCL 同款）：版本管理页工具栏新增「游戏目录」按钮 —— 原目录太隐蔽（埋在设置页深处）；弹出文件夹选择器，校验可写后切换并立即刷新版本列表，多游戏目录列表同步入列；按钮旁展示当前生效目录。另加「打开游戏目录」按钮（资源管理器直达，HMCL 同款）。
 
 ## v0.17.0
 

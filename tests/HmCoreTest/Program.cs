@@ -2917,11 +2917,10 @@ try
         && metroLight.Contains("SubtleFillColorSecondary\" Color=\"#FFDADADA\"")
         && metroDark.Contains("CardBackgroundFillColorDefault\" Color=\"#FF2B2B2B\"")
         && metroMain.Contains("PaneBorder\" Grid.Column=\"0\" Width=\"224\""));
-    // ===== v0.16.12：Metro 交互死局根治 + 侧栏滚轮直连 =====
-    Check("v0.16.12：侧栏滚轮直连 —— PaneBorder.PreviewMouseWheel 统一助手滚动 + 全局兜底让位",
+    // ===== v0.16.12：Metro 交互死局根治 + 侧栏滚轮直连（v0.18.0 起改走 SmoothScroll 平滑） =====
+    Check("v0.16.12：侧栏滚轮直连 —— PaneBorder.PreviewMouseWheel 统一助手滚动（v0.18.0 平滑化）",
         metroMainCs.Contains("PaneBorder.PreviewMouseWheel")
         && metroMainCs.Contains("App.ScrollSidebarByWheel(PaneScroll")
-        && appText.Contains("sv.ScrollToVerticalOffset(target)")
         && appText.Contains("if (e.Handled) return;"));
     Check("v0.16.12：全局滚轮 any-delta —— 移除 ±120 整格过滤（高分辨率滚轮 / 精密触控板）",
         appText.Contains("if (e.Delta == 0) return;")
@@ -4288,7 +4287,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.17.0", csproj43.Contains("<Version>0.17.0</Version>"));
+    Check("版本号 ≥ 0.16.13（当前 0.18.0）", csproj43.Contains("<Version>0.18.0</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4597,6 +4596,62 @@ try
         && smCs.Contains("Explorer.html?seed="));
 }
 catch (Exception ex) { Check("第 50 节 v0.16.22（wkd.gg 链接互通）", false, ex.Message); }
+
+// ==================== 第 51 节 v0.18.0：Fluent 材质四选一 + 侧栏平滑滚动 + 版本页游戏目录入口 ====================
+try
+{
+    // ① 版本号
+    var csproj51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
+    Check("版本号升至 0.18.0", csproj51.Contains("<Version>0.18.0</Version>"));
+
+    // ② AppSettings.Material 默认 mica + 往返
+    Check("51.2 Material 默认 mica", AppSettings.Instance.Material == "mica");
+    AppSettings.Instance.Material = "liquid";
+    AppSettings.Instance.Save();
+    AppSettings.Load();
+    Check("51.2 Material 往返保存 / 加载", AppSettings.Instance.Material == "liquid");
+    AppSettings.Instance.Material = "mica";
+    AppSettings.Instance.Save();
+    AppSettings.Load();
+
+    // ③ App 材质基础设施：官方通道 + DWM 私有层（blur / liquid）
+    var appText51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "App.xaml.cs")));
+    Check("51.3 材质基础设施（FluentBackdrop + ApplyFluentMaterial + AccentPolicy blur/acrylic）",
+        appText51.Contains("FluentBackdrop") && appText51.Contains("ApplyFluentMaterial")
+        && appText51.Contains("AccentBlurBehind") && appText51.Contains("AccentAcrylicBlurBehind")
+        && appText51.Contains("SetWindowCompositionAttribute"));
+
+    // ④ 侧栏平滑滚动：ScrollSidebarByWheel 走 SmoothScroll（不再 Cancel + 直连偏移）
+    Check("51.4 侧栏平滑滚动（SmoothScroll.ScrollTo 接管，不再直连 ScrollToVerticalOffset）",
+        appText51.Contains("Services.SmoothScroll.ScrollTo(sv, sv.VerticalOffset - LogicalDelta(sv, deltaPx));")
+        && !appText51.Contains("sv.ScrollToVerticalOffset(target);"));
+
+    // ⑤ 设置页材质四选项（双语键齐全）
+    var setXaml51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "SettingsPage.xaml")));
+    var setCs51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "SettingsPage.xaml.cs")));
+    var zh51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.zh-CN.xaml")));
+    var en51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.en.xaml")));
+    Check("51.5 设置页材质四选项（mica/acrylic/blur/liquid + 双语字符串 + Metro 禁用）",
+        setXaml51.Contains("CmbMaterial") && setXaml51.Contains("Tag=\"liquid\"")
+        && setCs51.Contains("CmbMaterial_SelectionChanged") && setCs51.Contains("RefreshMaterialPanel")
+        && zh51.Contains("S.Set.MaterialMica") && zh51.Contains("S.Set.MaterialLiquid")
+        && en51.Contains("S.Set.MaterialBlur"));
+
+    // ⑥ 版本管理页游戏目录直达入口（PCL 同款）
+    var verXaml51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "VersionsPage.xaml")));
+    var verCs51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "VersionsPage.xaml.cs")));
+    Check("51.6 版本页游戏目录入口（切换 + 校验 + GameRootsStore 入列 + 打开目录 + 立即刷新）",
+        verXaml51.Contains("BtnGameRoot_Click") && verXaml51.Contains("TxtGameRootPath")
+        && verXaml51.Contains("BtnOpenGameRoot_Click")
+        && verCs51.Contains("GameRootsStore.Add") && verCs51.Contains("GameRootCustomized"));
+
+    // ⑦ 主窗口材质接线（Fluent 启动期套用）
+    var mainCs51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "MainWindow.xaml.cs")));
+    Check("51.7 主窗口材质接线（FluentBackdrop + ApplyFluentMaterial）",
+        mainCs51.Contains("App.FluentBackdrop") && mainCs51.Contains("App.ApplyFluentMaterial"));
+}
+catch (Exception ex) { Check("第 51 节 v0.18.0（Fluent 材质 + 侧栏平滑滚动 + 目录入口）", false, ex.Message); }
+
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");

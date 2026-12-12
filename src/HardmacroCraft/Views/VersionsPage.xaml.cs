@@ -54,6 +54,8 @@ public partial class VersionsPage : Page
                 .ToList();
             ApplyFilter();
             RefreshRecent();
+            // v0.18.0：游戏目录直达入口旁展示当前生效目录
+            TxtGameRootPath.Text = AppSettings.Instance.GameRoot;
         }
         catch (Exception ex)
         {
@@ -93,6 +95,60 @@ public partial class VersionsPage : Page
     private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e) => ApplyFilter();
 
     private void BtnRefresh_Click(object sender, RoutedEventArgs e) => Refresh();
+
+    /// <summary>v0.18.0：游戏目录直达修改（PCL 版本管理同款入口）——
+    /// 此前只能去设置页深处的「游戏目录」卡片改，入口太隐蔽；改完立即刷新版本列表。</summary>
+    private void BtnGameRoot_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "选择游戏目录（.minecraft）" };
+        if (dlg.ShowDialog() != true) return;
+        var root = dlg.FolderName?.Trim();
+        if (string.IsNullOrEmpty(root)) return;
+        try
+        {
+            Directory.CreateDirectory(root);
+            var probe = Path.Combine(root, ".hm_write_probe");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("游戏目录不可用：" + ex.Message, "Hardmacro Craft Launcher");
+            return;
+        }
+        var s = AppSettings.Instance;
+        if (string.Equals(Path.GetFullPath(s.GameRoot), Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase))
+            return;
+        s.GameRoot = root;
+        // 与设置页一致：显式选择非默认目录 → 标记自定义，Load() 不再自动纠正
+        try
+        {
+            s.GameRootCustomized = !string.Equals(
+                Path.GetFullPath(root),
+                Path.GetFullPath(Path.Combine(AppSettings.AppDir, ".minecraft")),
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch { s.GameRootCustomized = true; }
+        GameRootsStore.Add(s.GameRoots, root); // 多游戏目录列表同步入列（上限内）
+        s.Save();
+        Refresh();
+        MessageBox.Show("游戏目录已切换为：\n" + root + "\n\n版本列表已刷新；存档 / mod / 资源包等页面进入时会按新目录刷新。",
+            "Hardmacro Craft Launcher");
+    }
+
+    /// <summary>v0.18.0：在资源管理器中打开当前游戏目录（PCL / HMCL 同款入口）。</summary>
+    private void BtnOpenGameRoot_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppSettings.Instance.GameRoot);
+            Process.Start(new ProcessStartInfo { FileName = AppSettings.Instance.GameRoot, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("打开目录失败：" + ex.Message, "Hardmacro Craft Launcher");
+        }
+    }
 
     /// <summary>v0.15.9：从其他启动器导入版本（扫描常见目录 / 自定义文件夹）。</summary>
     private void BtnImport_Click(object sender, RoutedEventArgs e)

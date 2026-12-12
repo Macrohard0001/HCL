@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -364,15 +365,16 @@ public partial class App : Application
     /// 侧栏专用滚轮步长：导航项高度较小，沿用正文的 90px 会显得过于迟缓。
     /// 在用户的滚轮设置基础上放大 1.35 倍（默认约 120px/格），仍遵循手动 / 系统模式。
     /// </summary>
+    /// <summary>
+    /// v0.18.0：侧栏滚轮改走全局 SmoothScroll 平滑引擎（与正文一致，指数逼近目标）。
+    /// 此前因第三方 NavigationView 会把平滑滚动误判为“用户拖动”而用确定性单步偏移；
+    /// 实测侧栏滚动事件源是我们自己的 PaneScroll / 漫游 PreviewMouseWheel，无此冲突。
+    /// </summary>
     internal static void ScrollSidebarByWheel(ScrollViewer sv, int delta)
     {
         if (delta == 0 || sv.ScrollableHeight <= 0) return;
         var deltaPx = delta / 120.0 * WheelPxPerNotch * 1.35;
-        var target = Math.Clamp(sv.VerticalOffset - LogicalDelta(sv, deltaPx), 0, sv.ScrollableHeight);
-        // 第三方 NavigationView 的 ScrollEvent 会把平滑滚动误判为“用户拖动”并立即取消；
-        // 侧栏使用确定性的单步偏移，正文仍保留 SmoothScroll。
-        Services.SmoothScroll.Cancel(sv);
-        sv.ScrollToVerticalOffset(target);
+        Services.SmoothScroll.ScrollTo(sv, sv.VerticalOffset - LogicalDelta(sv, deltaPx));
     }
 
     /// <summary>判断事件源与 outer 之间是否存在更内层的 ScrollViewer。</summary>
@@ -415,10 +417,9 @@ public partial class App : Application
     {
         // v0.15.3：主题风格与深浅色正交叠加 ——
         // metro（Win10 怀旧）关闭云母，窗体用主题实色底（Win10 式不透明），叠加直角 + 经典蓝覆盖层
+        // v0.18.0：Fluent 壳材质跟随设置（mica / acrylic 走 Wpf.Ui 官方通道；blur / liquid 见 ApplyFluentMaterial）
         var metro = string.Equals(AppSettings.Instance.ThemeStyle, "metro", StringComparison.OrdinalIgnoreCase);
-        var backdrop = metro
-            ? Wpf.Ui.Controls.WindowBackdropType.None
-            : Wpf.Ui.Controls.WindowBackdropType.Mica;
+        var backdrop = metro ? Wpf.Ui.Controls.WindowBackdropType.None : FluentBackdrop;
 
         // v0.15.6：有存活窗口（运行中热切）时绝不全量重建样式集 —— WPF 遍历视觉树
         // 换隐式样式时旧模板链的动画以 NaN 为目标值求值会崩（v0.15.5 crash.log）。
@@ -475,7 +476,100 @@ public partial class App : Application
                     SystemThemeWatcher.Watch(win, backdrop, true);
             }
             catch { /* 忽略监听器异常，主题本身已应用 */ }
+
+            // v0.18.0：Fluent 壳 blur / liquid 材质走 DWM 私有通道，主题每次应用后重新套用
+            //（ApplicationThemeManager.Apply 会把窗体底色重置为主题实色，需在其后再透明化）
+            if (!metro && win is Wpf.Ui.Controls.FluentWindow) ApplyFluentMaterial(win);
         }
+    }
+
+    // ===== v0.18.0：Fluent 壳窗体材质（传统 Mica / 亚克力 / 毛玻璃 / 液态玻璃） =====
+
+    /// <summary>Fluent 壳官方通道材质：mica（默认）/ acrylic。blur / liquid 由 DWM 私有接口兜底，此处先给 Mica。</summary>
+    internal static Wpf.Ui.Controls.WindowBackdropType FluentBackdrop =>
+        string.Equals(AppSettings.Instance.Material, "acrylic", StringComparison.OrdinalIgnoreCase)
+            ? Wpf.Ui.Controls.WindowBackdropType.Acrylic
+            : Wpf.Ui.Controls.WindowBackdropType.Mica;
+
+    private const int AccentDisabled = 0;
+    private const int AccentBlurBehind = 3;          // Win10 式毛玻璃（DWM 高斯模糊）
+    private const int AccentAcrylicBlurBehind = 4;   // 增强亚克力（支持自定义 tint，液态玻璃退化实现）
+    private const int WindowCompositionAttributeId = 19; // DWMWA_WINDOW_COMPOSITION_ATTRIBUTE
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AccentPolicy
+    {
+        public int AccentState;
+        public int AccentFlags;
+        public uint GradientColor; // ABGR：alpha 高字节 + B/G/R
+        public int AnimationId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowCompositionAttribData
+    {
+        public int Attribute;
+        public IntPtr Data;
+        public int SizeOfData;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttribData data);
+
+    /// <summary>
+    /// 套用 Fluent 壳材质（主题应用 / 材质热切时调用）：
+    /// - mica / acrylic：清除 AccentPolicy，交给 Wpf.Ui 官方通道；
+    /// - blur：AccentBlurBehind（毛玻璃，Win10 式模糊，无 tint）；
+    /// - liquid：AccentAcrylicBlurBehind + 按深浅色低透明 tint（Win11 暂无公开的 DWM「液态玻璃」API，
+    ///   此为视觉近似的退化实现，行为不受系统支持度保证，失败时保持当前材质不崩）。
+    /// blur / liquid 需将窗体底色透明化才能透出背景模糊。
+    /// </summary>
+    internal static void ApplyFluentMaterial(Window win)
+    {
+        try
+        {
+            if (string.Equals(AppSettings.Instance.ThemeStyle, "metro", StringComparison.OrdinalIgnoreCase))
+                return; // Metro 固定不透明，材质设置不参与
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(win).EnsureHandle();
+            var material = (AppSettings.Instance.Material ?? "mica").ToLowerInvariant();
+            switch (material)
+            {
+                case "blur":
+                    SetAccent(hwnd, AccentBlurBehind, 0x01000000u);
+                    win.Background = Brushes.Transparent;
+                    break;
+                case "liquid":
+                {
+                    // ABGR tint：深色 0x66 透明度 #1C1C1C；浅色 0x80 透明度 #F2F2F2
+                    var dark = ApplicationThemeManager.GetAppTheme() != ApplicationTheme.Light;
+                    SetAccent(hwnd, AccentAcrylicBlurBehind, dark ? 0x661C1C1Cu : 0x80F2F2F2u);
+                    win.Background = Brushes.Transparent;
+                    break;
+                }
+                default:
+                    SetAccent(hwnd, AccentDisabled, 0); // mica / acrylic：清除私有层，Wpf.Ui 接管
+                    break;
+            }
+        }
+        catch { /* 平台不支持（远程会话 / 旧系统）时保持当前材质即可 */ }
+    }
+
+    private static void SetAccent(IntPtr hwnd, int state, uint gradientColor)
+    {
+        var policy = new AccentPolicy { AccentState = state, AccentFlags = 2, GradientColor = gradientColor };
+        var ptr = Marshal.AllocHGlobal(Marshal.SizeOf<AccentPolicy>());
+        try
+        {
+            Marshal.StructureToPtr(policy, ptr, false);
+            var data = new WindowCompositionAttribData
+            {
+                Attribute = WindowCompositionAttributeId,
+                Data = ptr,
+                SizeOfData = Marshal.SizeOf<AccentPolicy>(),
+            };
+            SetWindowCompositionAttribute(hwnd, ref data);
+        }
+        finally { Marshal.FreeHGlobal(ptr); }
     }
 
     private static void ApplyShapeTokens(ResourceDictionary resources, bool metro)

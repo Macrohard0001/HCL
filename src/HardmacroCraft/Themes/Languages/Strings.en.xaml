@@ -310,6 +310,8 @@
     <sys:String x:Key="S.Ver.Rename">Rename</sys:String>
     <sys:String x:Key="S.Ver.Copy">Copy</sys:String>
     <sys:String x:Key="S.Ver.Delete">Delete</sys:String>
+    <sys:String x:Key="S.Ver.GameRoot">Game folder</sys:String>
+    <sys:String x:Key="S.Ver.OpenGameRoot">Open game folder</sys:String>
     <sys:String x:Key="S.Ver.Launch">Launch</sys:String>
     <sys:String x:Key="S.Ver.Settings">Version Settings</sys:String>
     <sys:String x:Key="S.Ver.SearchPh">Search versions (filter by keyword)</sys:String>
@@ -374,6 +376,13 @@
     <sys:String x:Key="S.Set.ThemeStyle">Theme style</sys:String>
     <sys:String x:Key="S.Set.ThemeStyleFluent">Fluent (Win11 · Mica, rounded)</sys:String>
     <sys:String x:Key="S.Set.ThemeStyleMetro">Metro (Win10 · square, classic blue)</sys:String>
+    <!-- v0.18.0: Fluent window material -->
+    <sys:String x:Key="S.Set.Material">Window material (Fluent)</sys:String>
+    <sys:String x:Key="S.Set.MaterialMica">Classic (Mica)</sys:String>
+    <sys:String x:Key="S.Set.MaterialAcrylic">Acrylic</sys:String>
+    <sys:String x:Key="S.Set.MaterialBlur">Glass blur</sys:String>
+    <sys:String x:Key="S.Set.MaterialLiquid">Liquid glass (approx.)</sys:String>
+    <sys:String x:Key="S.Set.MaterialHint">Fluent style only, applied instantly; blur / liquid glass use private system APIs and keep the previous material if unsupported. Liquid glass is an enhanced-acrylic approximation (no official Win11 liquid-glass API yet).</sys:String>
     <sys:String x:Key="S.Set.Behavior">Launch behavior</sys:String>
     <sys:String x:Key="S.Set.GameRoot">Game directory (.minecraft)</sys:String>
     <sys:String x:Key="S.Set.GameRootHint">Defaults to the launcher folder so it travels with your installation.</sys:String>

@@ -61,6 +61,15 @@
                            Icon="{ui:SymbolIcon ArrowImport24}" Click="BtnImport_Click" />
                 <ui:Button Content="{DynamicResource S.Ver.Delete}" MinHeight="32" Margin="0,0,0,8"
                            Appearance="Danger" Icon="{ui:SymbolIcon Delete24}" Click="BtnDelete_Click" />
+                <!-- v0.18.0：游戏目录直达修改（PCL 版本管理同款入口）——原设置埋在设置页过深 -->
+                <ui:Button Content="{DynamicResource S.Ver.GameRoot}" MinHeight="32" Margin="12,0,8,8"
+                           Icon="{ui:SymbolIcon Folder24}" Click="BtnGameRoot_Click" />
+                <ui:Button Content="{DynamicResource S.Ver.OpenGameRoot}" MinHeight="32" Margin="0,0,8,8"
+                           Icon="{ui:SymbolIcon Open24}" Click="BtnOpenGameRoot_Click" />
+                <TextBlock x:Name="TxtGameRootPath" VerticalAlignment="Center" FontSize="11" Margin="0,0,12,8"
+                           TextTrimming="CharacterEllipsis" MaxWidth="360"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
             </WrapPanel>
         </Border>
 
