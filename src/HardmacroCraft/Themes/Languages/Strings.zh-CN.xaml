@@ -1007,6 +1007,7 @@
     <sys:String x:Key="S.Tool.HighlightOff">已取消群系高亮。</sys:String>
     <sys:String x:Key="S.Tool.WebModeTip">网页探索器（本地 cubiomes-wasm + 系统 WebView2 渲染，体验对齐 wkd.gg）</sys:String>
     <sys:String x:Key="S.Tool.WebModeOn">网页探索器已开启（本地 cubiomes-wasm 渲染）。</sys:String>
+    <sys:String x:Key="S.Tool.WebFallbackNative">WebView2 运行时不可用，已回退原生地图（点 🌐 可在系统浏览器打开网页版）。</sys:String>
     <sys:String x:Key="S.Tool.WebModeOff">已回到原生地图。</sys:String>
     <sys:String x:Key="S.Tool.WebBrowserFallback">未检测到 WebView2 运行时，已在系统浏览器打开网页探索器。</sys:String>
     <sys:String x:Key="S.Tool.WebNoRuntime">WebView2 运行时不可用（Windows 10/11 一般已内置）：{0}</sys:String>

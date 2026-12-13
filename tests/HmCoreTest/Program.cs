@@ -4287,7 +4287,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号 ≥ 0.16.13（当前 0.18.0）", csproj43.Contains("<Version>0.18.0</Version>"));
+    Check("版本号 ≥ 0.16.13（当前 0.19.0）", csproj43.Contains("<Version>0.19.0</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4582,11 +4582,12 @@ try
         File.Exists(explorerHtml) && File.Exists(Path.Combine(webDir, "explorer.js"))
         && File.Exists(wasmBin) && new FileInfo(wasmBin).Length > 100_000);
     var html = File.ReadAllText(explorerHtml);
-    Check("网页探索器：wkd 链接互通 + 交互齐备（点击高亮/结构开关/Y滑条/三维度/分享）",
-        html.Contains("parseWkdLink") && html.Contains("buildWkdLink")
-        && html.Contains("explorer.js")
-        && html.Contains("biomeBmp") && html.Contains("structurePanel") && html.Contains("ySlider")
-        && html.Contains("data-dim=\"-1\"") && html.Contains("btnShare"));
+    // v0.19.0：网页版重写后，链接互通与交互移入 explorer-app.js（Explorer.html 只留 DOM）
+    var appWeb50 = File.ReadAllText(Path.Combine(repo, "src", "HardmacroCraft", "Assets", "Web", "explorer-app.js"));
+    Check("网页探索器：wkd 链接互通 + 交互齐备（v1 codec / 点击高亮 / 结构开关 / Y 轨 / 三维度 / 分享）",
+        appWeb50.Contains("decodeShare") && appWeb50.Contains("s=1.") && appWeb50.Contains("wkd.gg")
+        && html.Contains("data-dim=\"-1\"") && html.Contains("id=\"shareView\"")
+        && html.Contains("heightRail") && html.Contains("mapCanvas"));
     var csprojWeb = File.ReadAllText(Path.Combine(repo, "src", "HardmacroCraft", "HardmacroCraft.csproj"));
     Check("网页探索器：WebView2 包 + Web 资产复制 + 虚拟域名映射",
         csprojWeb.Contains("Microsoft.Web.WebView2") && csprojWeb.Contains("Assets\\Web\\**\\*"));
@@ -4602,7 +4603,7 @@ try
 {
     // ① 版本号
     var csproj51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.18.0", csproj51.Contains("<Version>0.18.0</Version>"));
+    Check("版本号升至 0.18.0", csproj51.Contains("<Version>0.19.0</Version>"));
 
     // ② AppSettings.Material 默认 mica + 往返
     Check("51.2 Material 默认 mica", AppSettings.Instance.Material == "mica");
@@ -4651,6 +4652,64 @@ try
         mainCs51.Contains("App.FluentBackdrop") && mainCs51.Contains("App.ApplyFluentMaterial"));
 }
 catch (Exception ex) { Check("第 51 节 v0.18.0（Fluent 材质 + 侧栏平滑滚动 + 目录入口）", false, ex.Message); }
+
+// ==================== 第 52 节 v0.19.0：世界探索器网页版重写（对齐 wkd.gg）+ 网页默认视图 ====================
+try
+{
+    var webDir = Path.GetDirectoryName(RepoFile(Path.Combine("src", "HardmacroCraft", "Assets", "Web", "Explorer.html")))!;
+    var html52 = File.ReadAllText(Path.Combine(webDir, "Explorer.html"));
+    var css52 = File.ReadAllText(Path.Combine(webDir, "explorer.css"));
+    var appJs = File.ReadAllText(Path.Combine(webDir, "explorer-app.js"));
+    var oldJs = File.ReadAllText(Path.Combine(webDir, "explorer.js"));
+
+    // ① 三件套结构：HTML 引用 css/app.js + 自绘 SVG 图标库；emcc explorer.js 未动
+    Check("52.1 网页探索器三件套（Explorer.html + explorer.css + explorer-app.js，emcc 胶水未动）",
+        html52.Contains("explorer.css") && html52.Contains("explorer-app.js")
+        && html52.Contains("icon-biomes") && html52.Contains("icon-crosshair")
+        && oldJs.Contains("cubiomesWasm"));
+
+    // ② 布局对齐 wkd.gg：图标栏 / 抽屉面板 / 维度切换 / 高度轨 / 读数 / 选中条 / toast
+    Check("52.2 布局对齐（tool-rail 六面板 + dimension-switch + heightRail + readouts + selectionBar）",
+        html52.Contains("tool-rail") && html52.Contains("panel-structures") && html52.Contains("panel-pins")
+        && html52.Contains("panel-display") && html52.Contains("panel-goto")
+        && (html52.Contains("dimension-switch") || html52.Contains("dimensionSwitch"))
+        && html52.Contains("heightRail") && html52.Contains("coordinateReadout")
+        && html52.Contains("selectionBar"));
+
+    // ③ 引擎与算法：分块渲染 + 史莱姆 LCG（987234911）+ 结构阈值
+    Check("52.3 引擎接线（hm_gen_grid 分块 + slime LCG + icon/dot 阈值 + 预算提示）",
+        appJs.Contains("hm_gen_grid") && appJs.Contains("hm_setup2") && appJs.Contains("hm_structure_v")
+        && appJs.Contains("hm_spawn") && appJs.Contains("987234911")
+        && appJs.Contains("structureZoom") && appJs.Contains("Preparing the map"));
+
+    // ④ 版本表：不含引擎不支持的 1.21.4（str2mc→MC_UNDEF），默认 1.21
+    Check("52.4 版本表修正（1.21.4 无效不再收录，默认 1.21，就近回落 nearestVersion + 提示）",
+        !appJs.Contains("\"1.21.4\"") && appJs.Contains("LATEST_VERSION = VERSIONS[0]")
+        && appJs.Contains("nearestVersion") && appJs.Contains("not supported locally")
+        && appJs.Contains("window.__we"));
+
+    // ⑤ 交互与持久化：惯性 / 捏合 / 键盘 / pins undo / URL v1 codec（hcl.we.v1）
+    Check("52.5 交互与状态（惯性衰减 + 指针捏合 + 键盘导航 + pins 撤销 + localStorage/URL codec）",
+        appJs.Contains("0.95") && appJs.Contains("pointer")
+        && appJs.Contains("hcl.we.v1") && appJs.Contains("replaceState")
+        && appJs.Contains("Undo") && appJs.Contains("s=1."));
+
+    // ⑥ 深浅主题 + 响应式
+    Check("52.6 主题与响应式（data-theme 深浅 + system 监听 + ≤650px mobile rail）",
+        css52.Contains("[data-theme") && css52.Contains("--rail-width") && css52.Contains("650px")
+        && (css52.Contains("prefers-color-scheme") || appJs.Contains("matchMedia")));
+
+    // ⑦ C# 侧：网页默认视图 + 失败回退原生 + 双语提示
+    var toolCs52 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SeedMapTool.xaml.cs")));
+    var zh52b = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.zh-CN.xaml")));
+    var en52b = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.en.xaml")));
+    Check("52.7 网页默认视图（EnterWebExplorerAsync + 仅自动尝试一次 + 回退原生 + 双语提示）",
+        toolCs52.Contains("EnterWebExplorerAsync") && toolCs52.Contains("_webDefaultTried")
+        && toolCs52.Contains("userInitiated: false")
+        && zh52b.Contains("S.Tool.WebFallbackNative") && en52b.Contains("S.Tool.WebFallbackNative"));
+}
+catch (Exception ex) { Check("第 52 节 v0.19.0（世界探索器重写 + 网页默认）", false, ex.Message); }
+
 
 
 // ==================== 汇总 ====================

@@ -439,6 +439,14 @@ public partial class SeedMapTool : UserControl
                 w, w, _lastStructureCount);
             if (_lastStructureCount > 0 && structures.Length > 0)
                 TxtStatus.Text += " · " + string.Join("、", structures.Select(s => s.Name));
+
+            // v0.19.0：网页探索器为默认视图（用户要求：默认网页版，失败回退本地内置原生地图）。
+            // 首次生成后自动尝试进入网页模式；WebView2 不可用则静默留在原生地图（原生已在下方渲染）。
+            if (!_webDefaultTried)
+            {
+                _webDefaultTried = true;
+                _ = EnterWebExplorerAsync(userInitiated: false);
+            }
         }
         catch (Exception ex)
         {
@@ -631,11 +639,86 @@ public partial class SeedMapTool : UserControl
     // ---------- v0.16.22：网页探索器（本地 HTML + cubiomes-wasm，WebView2 渲染） ----------
 
     private bool _webMode;
+    /// <summary>v0.19.0：默认网页模式只自动尝试一次（失败后不再打扰，留在原生地图）。</summary>
+    private bool _webDefaultTried;
+
+    /// <summary>
+    /// v0.19.0：进入网页探索器。userInitiated=false 时（生成后自动进入）WebView2 失败
+    /// 静默回退原生地图；=true 时（点 🌐）保留系统浏览器兜底链路。
+    /// </summary>
+    private async Task<bool> EnterWebExplorerAsync(bool userInitiated)
+    {
+        try
+        {
+            if (WvExplorer.CoreWebView2 is null)
+            {
+                var userData = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "HardmacroCraft", "WebView2");
+                var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment
+                    .CreateAsync(userDataFolder: userData);
+                await WvExplorer.EnsureCoreWebView2Async(env);
+                // 虚拟域名映射本地 Assets/Web，避免 file:// 限制（wasm/worker 加载需要）
+                WvExplorer.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                    "hcl.web", Path.Combine(AppContext.BaseDirectory, "Assets", "Web"),
+                    Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
+            }
+            var q = $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
+            WvExplorer.CoreWebView2.Navigate("https://hcl.web/" + q);
+            WvExplorer.Visibility = Visibility.Visible;
+            SeedMapImage.Visibility = Visibility.Collapsed;
+            TxtCursor.Visibility = Visibility.Collapsed;
+            _webMode = true;
+            TxtStatus.Text = (string?)TryFindResource("S.Tool.WebModeOn")
+                ?? "网页探索器已开启（本地 cubiomes-wasm 渲染）。";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Services.BootLogger.Error("WebView2 初始化失败: " + Services.BootLogger.Format(ex));
+            if (!userInitiated)
+            {
+                // v0.19.0：默认网页模式失败 → 回退本地内置原生地图（不弹浏览器打扰）
+                TxtStatus.Text = (string?)TryFindResource("S.Tool.WebFallbackNative")
+                    ?? "WebView2 运行时不可用，已回退原生地图（点 🌐 可在系统浏览器打开网页版）。";
+                return false;
+            }
+            // v0.17.0：WebView2 缺失兜底 —— 内置本地回环静态服务 + 系统默认浏览器
+            // 打开网页探索器（wasm 需要 http origin，file:// 会被浏览器拦截）。
+            // 不打包 WebView2 运行时（体积 +~200MB），有运行时的机器仍走内嵌渲染。
+            var url = Services.ExplorerFallbackServer.Start(
+                Path.Combine(AppContext.BaseDirectory, "Assets", "Web"));
+            if (url is not null)
+            {
+                var q = $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
+                try
+                {
+                    System.Diagnostics.Process.Start(
+                        new System.Diagnostics.ProcessStartInfo(url + q) { UseShellExecute = true });
+                    TxtStatus.Text = (string?)TryFindResource("S.Tool.WebBrowserFallback")
+                        ?? "未检测到 WebView2 运行时，已在系统浏览器打开网页探索器。";
+                }
+                catch (Exception launchEx)
+                {
+                    TxtStatus.Text = string.Format(
+                        (string?)TryFindResource("S.Tool.WebNoRuntime") ?? "WebView2 运行时不可用：{0}",
+                        ex.Message);
+                    Services.BootLogger.Error("网页探索器浏览器兜底失败: " + Services.BootLogger.Format(launchEx));
+                }
+            }
+            else
+            {
+                TxtStatus.Text = string.Format(
+                    (string?)TryFindResource("S.Tool.WebNoRuntime") ?? "WebView2 运行时不可用：{0}", ex.Message);
+            }
+            return false;
+        }
+    }
 
     /// <summary>
     /// 🌐 切换网页探索器：本地 Explorer.html（cubiomes 编译为 WASM）经 WebView2 渲染，
-    /// 交互体验与 wkd.gg 网页一致（3D 地形渲染层的准备路径）。当前种子/版本/维度/Y 经
-    /// URL 参数预填进页面；再点一次回到原生地图。
+    /// 交互体验与 wkd.gg 网页一致。当前种子/版本/维度/Y 经 URL 参数预填进页面；
+    /// 再点一次回到原生地图。
     /// </summary>
     private async void BtnWebMode_Click(object sender, RoutedEventArgs e)
     {
@@ -646,62 +729,7 @@ public partial class SeedMapTool : UserControl
         }
         if (!_webMode)
         {
-            try
-            {
-                if (WvExplorer.CoreWebView2 is null)
-                {
-                    var userData = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "HardmacroCraft", "WebView2");
-                    var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment
-                        .CreateAsync(userDataFolder: userData);
-                    await WvExplorer.EnsureCoreWebView2Async(env);
-                    // 虚拟域名映射本地 Assets/Web，避免 file:// 限制（wasm/worker 加载需要）
-                    WvExplorer.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                        "hcl.web", Path.Combine(AppContext.BaseDirectory, "Assets", "Web"),
-                        Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
-                }
-                var q = $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
-                WvExplorer.CoreWebView2.Navigate("https://hcl.web/" + q);
-                WvExplorer.Visibility = Visibility.Visible;
-                SeedMapImage.Visibility = Visibility.Collapsed;
-                TxtCursor.Visibility = Visibility.Collapsed;
-                _webMode = true;
-                TxtStatus.Text = (string?)TryFindResource("S.Tool.WebModeOn")
-                    ?? "网页探索器已开启（本地 cubiomes-wasm 渲染）。";
-            }
-            catch (Exception ex)
-            {
-                // v0.17.0：WebView2 缺失兜底 —— 内置本地回环静态服务 + 系统默认浏览器
-                // 打开网页探索器（wasm 需要 http origin，file:// 会被浏览器拦截）。
-                // 不打包 WebView2 运行时（体积 +~200MB），有运行时的机器仍走内嵌渲染。
-                var url = Services.ExplorerFallbackServer.Start(
-                    Path.Combine(AppContext.BaseDirectory, "Assets", "Web"));
-                if (url is not null)
-                {
-                    var q = $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
-                    try
-                    {
-                        System.Diagnostics.Process.Start(
-                            new System.Diagnostics.ProcessStartInfo(url + q) { UseShellExecute = true });
-                        TxtStatus.Text = (string?)TryFindResource("S.Tool.WebBrowserFallback")
-                            ?? "未检测到 WebView2 运行时，已在系统浏览器打开网页探索器。";
-                    }
-                    catch (Exception launchEx)
-                    {
-                        TxtStatus.Text = string.Format(
-                            (string?)TryFindResource("S.Tool.WebNoRuntime") ?? "WebView2 运行时不可用：{0}",
-                            ex.Message);
-                        Services.BootLogger.Error("网页探索器浏览器兜底失败: " + Services.BootLogger.Format(launchEx));
-                    }
-                }
-                else
-                {
-                    TxtStatus.Text = string.Format(
-                        (string?)TryFindResource("S.Tool.WebNoRuntime") ?? "WebView2 运行时不可用：{0}", ex.Message);
-                }
-                Services.BootLogger.Error("WebView2 初始化失败: " + Services.BootLogger.Format(ex));
-            }
+            await EnterWebExplorerAsync(userInitiated: true);
         }
         else
         {

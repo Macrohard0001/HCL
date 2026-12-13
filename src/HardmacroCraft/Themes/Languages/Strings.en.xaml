@@ -1007,6 +1007,7 @@ Path: {7}</sys:String>
     <sys:String x:Key="S.Tool.HighlightOff">Biome highlight cleared.</sys:String>
     <sys:String x:Key="S.Tool.WebModeTip">Web explorer (local cubiomes-wasm + system WebView2, like wkd.gg)</sys:String>
     <sys:String x:Key="S.Tool.WebModeOn">Web explorer enabled (local cubiomes-wasm rendering).</sys:String>
+    <sys:String x:Key="S.Tool.WebFallbackNative">WebView2 runtime unavailable — fell back to the native map (click 🌐 to open the web explorer in your browser).</sys:String>
     <sys:String x:Key="S.Tool.WebModeOff">Back to native map.</sys:String>
     <sys:String x:Key="S.Tool.WebBrowserFallback">WebView2 runtime not found; opened the web explorer in your default browser.</sys:String>
     <sys:String x:Key="S.Tool.WebNoRuntime">WebView2 runtime unavailable (preinstalled on Win10/11): {0}</sys:String>
