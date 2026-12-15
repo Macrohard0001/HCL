@@ -207,9 +207,9 @@ public static class WorldsService
     public static string BackupWorld(string dir)
     {
         if (!Directory.Exists(dir)) throw new DirectoryNotFoundException($"世界目录不存在：{dir}");
-        Directory.CreateDirectory(HorizonService.DownloadDir);
+        Directory.CreateDirectory(AppSettings.Instance.DownloadsDir);
         var folder = Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        var dest = Path.Combine(HorizonService.DownloadDir, $"HmWorld-{folder}-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
+        var dest = Path.Combine(AppSettings.Instance.DownloadsDir, $"HmWorld-{folder}-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
         ZipFile.CreateFromDirectory(dir, dest, CompressionLevel.Optimal, includeBaseDirectory: true);
         BootLogger.Info($"世界备份：{folder} → {dest}");
         return dest;

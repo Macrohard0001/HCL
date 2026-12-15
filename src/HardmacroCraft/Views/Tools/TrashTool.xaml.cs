@@ -88,7 +88,7 @@ public partial class TrashTool : UserControl
     private void BtnTrashReveal_Click(object sender, RoutedEventArgs e)
     {
         if (Selected is not { } en) { TxtTrashStatus.Text = "请先选择条目。"; return; }
-        try { HorizonService.RevealInExplorer(en.Path); }
+        try { ToolHostWindow.RevealInExplorer(en.Path); }
         catch (Exception ex) { TxtTrashStatus.Text = "打开失败：" + ex.Message; }
     }
 }

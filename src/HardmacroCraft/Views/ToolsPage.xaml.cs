@@ -51,10 +51,6 @@ public partial class ToolsPage : Page
         ToolHostWindow.Show(Window.GetWindow(this),
             (string?)TryFindResource("S.Tool.MigTitle") ?? "导入其他启动器版本", new MigrationTool());
 
-    private void OpenHorizon_Click(object sender, MouseButtonEventArgs e) =>
-        ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.HorizonTitle") ?? "Horizon（Rust 版 MC）", new HorizonTool());
-
     private void OpenBedrock_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
             (string?)TryFindResource("S.Tool.BedrockTitle") ?? "基岩版", new BedrockTool());

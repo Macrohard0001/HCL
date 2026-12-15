@@ -21,13 +21,6 @@ public static partial class BedrockService
     public const string PreviewPfnPrefix = "Microsoft.MinecraftWindowsBeta";
     public const string StoreUrl = "https://www.minecraft.net/en-us/download";
     private const string BdsPageUrl = "https://www.minecraft.net/en-us/download/server/bedrock";
-    public const string LeviDocsUrl = "https://levilauncher.levimc.org/zh-CN/";
-    public const string LeviReleaseApiUrl = "https://api.github.com/repos/LiteLDev/LeviLauncher/releases/latest";
-
-    /// <summary>LeviLauncher（LiteLDev，GPL-3.0 开源）—— 实例隔离/mod/LeviLamina 管理；
-    /// 其 README 明确要求「A legitimate licensed copy of Minecraft Bedrock Edition」+ 微软账号登录，
-    /// 我们只做下载/文档/调用集成，授权模型与本项目一致（正版硬前提）。</summary>
-    public sealed record LeviRelease(string Version, string AssetName, string AssetUrl, long SizeBytes);
 
     [GeneratedRegex(@"href=""(https://[^""]*?bedrock-server-[\d.]+\.zip)""")]
     private static partial Regex BdsLinkRegex();
@@ -126,7 +119,7 @@ public static partial class BedrockService
     public static async Task<string> DownloadBdsAsync(HttpClient http, string url, IProgress<long>? progress)
     {
         var fileName = url[(url.LastIndexOf('/') + 1)..];
-        var dest = Path.Combine(HorizonService.DownloadDir, fileName);
+        var dest = Path.Combine(AppSettings.Instance.DownloadsDir, fileName);
         await DownloadEngine.DownloadFileAsync(http, url, dest, byteProgress: progress);
         return dest;
     }
@@ -144,47 +137,4 @@ public static partial class BedrockService
         Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
         return true;
     }
-
-    /// <summary>抓取 LeviLauncher 最新 Release（优先 windows 相关资产，回退首个 zip/资产）。</summary>
-    public static async Task<LeviRelease?> FetchLatestLeviAsync(HttpClient http)
-    {
-        using var req = new HttpRequestMessage(HttpMethod.Get, LeviReleaseApiUrl);
-        req.Headers.UserAgent.ParseAdd("HardmacroCraftLauncher/0.16.3");
-        using var resp = await http.SendAsync(req);
-        resp.EnsureSuccessStatusCode();
-        using var doc = System.Text.Json.JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-        var rel = doc.RootElement;
-        if (!rel.TryGetProperty("assets", out var assets)) return null;
-        System.Text.Json.JsonElement chosen = default;
-        var hasAsset = false;
-        foreach (var a in assets.EnumerateArray())
-        {
-            if (!a.TryGetProperty("browser_download_url", out var u)) continue;
-            var name = a.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
-            if (!hasAsset
-                || (name.Contains("windows", StringComparison.OrdinalIgnoreCase) && !(chosen.TryGetProperty("name", out var cn) ? cn.GetString() ?? "" : "").Contains("windows", StringComparison.OrdinalIgnoreCase))
-                || (hasAsset && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && !(chosen.TryGetProperty("name", out var cn2) ? cn2.GetString() ?? "" : "").EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
-            {
-                chosen = a;
-                hasAsset = true;
-            }
-        }
-        if (!hasAsset) return null;
-        return new LeviRelease(
-            rel.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "latest" : "latest",
-            chosen.TryGetProperty("name", out var an) ? an.GetString() ?? "levilauncher.zip" : "levilauncher.zip",
-            chosen.GetProperty("browser_download_url").GetString() ?? "",
-            chosen.TryGetProperty("size", out var sz) ? sz.GetInt64() : 0);
-    }
-
-    /// <summary>下载 LeviLauncher 资产（DownloadEngine 复用），返回落盘路径。</summary>
-    public static async Task<string> DownloadLeviAsync(HttpClient http, LeviRelease info, IProgress<long>? progress)
-    {
-        var dest = Path.Combine(HorizonService.DownloadDir, info.AssetName);
-        await DownloadEngine.DownloadFileAsync(http, info.AssetUrl, dest, expectedSize: info.SizeBytes, byteProgress: progress);
-        return dest;
-    }
-
-    /// <summary>在资源管理器中显示下载好的文件。</summary>
-    public static void RevealInExplorer(string path) => HorizonService.RevealInExplorer(path);
 }

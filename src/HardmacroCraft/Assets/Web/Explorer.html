@@ -302,9 +302,46 @@ try {
   </div>
 </div>
 
-<div id="bootOverlay"><span class="spinner"></span>Initializing cubiomes engine…</div>
+<div id="bootOverlay"><span class="spinner"></span><span id="bootMsg">Initializing cubiomes engine…</span>
+  <div id="bootRetry" hidden style="margin-top:14px"><button id="bootRetryBtn" type="button">Retry</button></div>
+</div>
+<script>
+// v0.19.0.2：启动韧性 —— 脚本加载失败 / 引擎初始化卡死时给出明确错误 + 重试，永不静默白屏
+window.addEventListener("error", function (e) {
+  var msg = document.getElementById("bootMsg");
+  if (msg) msg.textContent = "Script error: " + (e.message || "unknown");
+});
+(function () {
+  var waited = 0, timer = setInterval(function () {
+    waited += 500;
+    var done = window.__we;               // explorer-app.js 末尾暴露的钩子
+    if (done || waited >= 12000) {
+      clearInterval(timer);
+      if (!done && waited >= 12000) {
+        var m = document.getElementById("bootMsg");
+        if (m) m.textContent = "Engine failed to load (network or runtime error).";
+        var r = document.getElementById("bootRetry");
+        if (r) r.hidden = false;
+        var b = document.getElementById("bootRetryBtn");
+        if (b) b.addEventListener("click", function () { location.reload(); });
+      }
+    }
+  }, 500);
+})();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%231c1d1f'/%3E%3Crect x='3' y='3' width='10' height='10' fill='%234a9e4a'/%3E%3C/svg%3E">
 
 <script src="explorer.js"></script>
 <script src="explorer-app.js"></script>
+<script>
+// 脚本文件本身加载失败（4xx/断网）时：<script> 的错误不冒泡到 window.onerror，需主动探测
+(function () {
+  var probe = setInterval(function () {
+    if (window.__we) { clearInterval(probe); return; }
+    var m = document.getElementById("bootMsg");
+    if (m) m.textContent = "Loading application code… (slow network or CDN rate limit)";
+  }, 2000);
+})();
+</script>
 </body>
 </html>

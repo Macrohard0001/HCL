@@ -85,10 +85,18 @@ public static class ToolHostWindow
             Services.FluentDialog.SetContent(win, scroll);
         }
         win.Show();
+        // v0.20.0：打开工具窗口后明确切换焦点 —— 此前独立窗口（无 Owner）打开时
+        // 主窗口仍保持前台焦点，工具窗口被压在后面，看起来"点了没反应"
+        win.Activate();
+        win.Focus();
         return win;
     }
 
-    /// <summary>系统浏览器打开链接（Horizon 发布页 / Levi 文档 / 官方商店页等）。</summary>
+    /// <summary>系统浏览器打开链接（官方商店页 / 官方下载页等）。</summary>
     public static void OpenUrl(string url) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+
+    /// <summary>资源管理器定位落盘文件（下载包 / 备份 / 报告等结果的「打开所在文件夹」）。</summary>
+    public static void RevealInExplorer(string filePath) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{filePath}\"") { UseShellExecute = true });
 }

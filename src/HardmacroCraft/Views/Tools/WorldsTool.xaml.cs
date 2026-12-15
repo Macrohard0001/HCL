@@ -117,7 +117,7 @@ public partial class WorldsTool : UserControl
             TxtWorldsStatus.Text = $"备份「{w.Folder}」中（世界目录打成 zip 存到下载目录）…";
             var path = await Task.Run(() => WorldsService.BackupWorld(w.Dir));
             TxtWorldsStatus.Text = "✓ 备份完成：" + path;
-            HorizonService.RevealInExplorer(path);
+            ToolHostWindow.RevealInExplorer(path);
         }
         catch (Exception ex) { TxtWorldsStatus.Text = "备份失败：" + ex.Message; }
         finally { BtnWorldsBackup.IsEnabled = true; }
@@ -146,7 +146,7 @@ public partial class WorldsTool : UserControl
     private void BtnWorldsOpen_Click(object sender, RoutedEventArgs e)
     {
         if (Selected is not { } w) { TxtWorldsStatus.Text = "请先选择存档。"; return; }
-        try { HorizonService.RevealInExplorer(w.Dir); }
+        try { ToolHostWindow.RevealInExplorer(w.Dir); }
         catch (Exception ex) { TxtWorldsStatus.Text = "打开失败：" + ex.Message; }
     }
 

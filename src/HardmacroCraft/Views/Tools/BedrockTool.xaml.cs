@@ -5,7 +5,7 @@ using HardmacroCraft.Services;
 namespace HardmacroCraft.Views.Tools;
 
 /// <summary>v0.16.7：基岩版工具（独立窗口版，自 ToolsPage 迁移）——
-/// Store 版检测/启动 + BDS 服务端下载 + minecraft:// 深链加服 + LeviLauncher 集成。</summary>
+/// Store 版检测/启动 + BDS 服务端下载 + minecraft:// 深链加服。</summary>
 public partial class BedrockTool : UserControl
 {
     public BedrockTool()
@@ -53,7 +53,7 @@ public partial class BedrockTool : UserControl
             var dest = await BedrockService.DownloadBdsAsync(App.LauncherService.Http, bds.Url, progress);
             BedrockProgress.Value = 100;
             TxtBedrockStatus.Text = "服务端已下载：" + dest + "\n解压后运行 bedrock_server.exe 即可开服（局域网离线联机）。";
-            BedrockService.RevealInExplorer(dest);
+            ToolHostWindow.RevealInExplorer(dest);
         }
         catch (Exception ex) { TxtBedrockStatus.Text = "下载失败：" + ex.Message; }
         finally { BtnBedrockBds.IsEnabled = true; }
@@ -79,24 +79,4 @@ public partial class BedrockTool : UserControl
         catch (System.IO.FileNotFoundException) { TxtBedrockStatus.Text = "未检测到已安装的 Store 版基岩版——请先「购买/安装（官方）」。"; }
         catch (Exception ex) { TxtBedrockStatus.Text = "启动失败：" + ex.Message; }
     }
-
-    private async void BtnLeviDownload_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            BtnLeviDownload.IsEnabled = false;
-            TxtBedrockStatus.Text = "正在获取 LeviLauncher 最新 Release（api.github.com）…";
-            var rel = await BedrockService.FetchLatestLeviAsync(App.LauncherService.Http)
-                ?? throw new InvalidOperationException("未找到可用资产——请到 GitHub Releases 手动下载。");
-            TxtBedrockStatus.Text = $"LeviLauncher {rel.Version}（{rel.AssetName}）开始下载…";
-            var dest = await BedrockService.DownloadLeviAsync(App.LauncherService.Http, rel, null);
-            TxtBedrockStatus.Text = "已下载：" + dest + "\nLeviLauncher 要求正版授权副本与微软账号登录（见其 README）——解压后按文档使用。";
-            BedrockService.RevealInExplorer(dest);
-        }
-        catch (Exception ex) { TxtBedrockStatus.Text = "下载失败：" + ex.Message; }
-        finally { BtnLeviDownload.IsEnabled = true; }
-    }
-
-    private void BtnLeviDocs_Click(object sender, RoutedEventArgs e) =>
-        ToolHostWindow.OpenUrl(BedrockService.LeviDocsUrl);
 }

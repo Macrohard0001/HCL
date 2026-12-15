@@ -70,7 +70,7 @@ public static class MapViewerWindow
             MinHeight = 30,
             Margin = new Thickness(8, 0, 0, 0),
         };
-        btnFolder.Click += (_, _) => HorizonService.RevealInExplorer(pngPath);
+        btnFolder.Click += (_, _) => Views.Tools.ToolHostWindow.RevealInExplorer(pngPath);
 
         var bottom = new Border
         {

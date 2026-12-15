@@ -17,8 +17,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <!-- v0.1.13：去除页内主标题（侧栏已标明页面），仅保留副标题 -->
-                <TextBlock Style="{StaticResource HmPageSubtitle}" Text="{DynamicResource S.Dl.Subtitle}" />
+                <!-- v0.20.0：副标题移除，仅保留刷新按钮 -->
                 <ui:Button Grid.Column="1" x:Name="BtnRefreshVersions" MinHeight="30" Margin="12,0,0,0"
                            Content="{DynamicResource S.Dl.Reload}" Icon="{ui:SymbolIcon ArrowClockwise24}"
                            Click="BtnRefreshVersions_Click" />

@@ -231,8 +231,7 @@ public class AppSettings
     /// <summary>游戏进程退出后执行的命令（退出码经 %EXIT% 传入；留空不执行）。</summary>
     public string PostExitCommand { get; set; } = "";
 
-    // ---- v0.16.0：Horizon（Rust 重制版 Minecraft）—— 下载文件缓存目录 ----
-    /// <summary>Horizon 启动器安装包等大文件下载目录（GameRoot 同级 downloads/）。</summary>
+    /// <summary>大文件下载缓存目录（GameRoot 同级 downloads/）。</summary>
     public string DownloadsDir { get; set; } = Path.Combine(AppDir, "downloads");
 
     // ---- 存取 ----

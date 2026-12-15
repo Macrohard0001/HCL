@@ -13,11 +13,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 标题（强调条） -->
-        <StackPanel Grid.Row="0" Margin="4,0,4,2">
-            <!-- v0.1.13：去除页内主标题（侧栏已标明页面），仅保留副标题 -->
-            <TextBlock Style="{StaticResource HmPageSubtitle}" Text="{DynamicResource S.Home.Subtitle}" />
-        </StackPanel>
+        <!-- v0.20.0：顶部副标题整行移除（侧栏已标明页面） -->
 
         <!-- 账号卡（全宽）：头像 + 用户名 / 账号类型两行，点击进入账号管理 -->
         <Border Grid.Row="1" Style="{DynamicResource HmCard}" Padding="14,10">

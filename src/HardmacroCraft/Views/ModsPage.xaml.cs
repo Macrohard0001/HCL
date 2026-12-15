@@ -19,6 +19,11 @@ public sealed class ModRowItem : INotifyPropertyChanged
     public string AuthorText { get; init; } = "";
     public ModrinthService.SearchHit Hit { get; init; } = null!;
     public List<string> Badges { get; init; } = new();
+    /// <summary>v0.20.0：mods 加载器图标（pack URI，从分类识别；null = 通用）。</summary>
+    public string? LoaderIcon { get; init; }
+    public string? LoaderName { get; init; }
+    /// <summary>v0.20.0：中文译名（内置精选词典；null = 未收录）。</summary>
+    public string? ZhName { get; init; }
 
     public bool IsSelected
     {
@@ -52,7 +57,7 @@ public partial class ModsPage : Page
         Loaded += (_, _) =>
         {
             RefreshTargets();
-            // v0.1.13：默认显示推荐内容（空关键词 + 下载量排序的热门列表，PCL 同款）
+            // v0.1.13：默认显示推荐内容（空关键词 + 下载量排序的热门列表）
             if (!_recommendLoaded && _pageHits.Count == 0 && string.IsNullOrWhiteSpace(TxtQuery.Text))
             {
                 _recommendLoaded = true;
@@ -61,13 +66,12 @@ public partial class ModsPage : Page
         };
     }
 
-    /// <summary>v0.1.5：恢复上次使用的平台 / 类型 / 加载器（PCL 式记住筛选）。</summary>
+    /// <summary>v0.1.5：恢复上次使用的平台 / 类型 / 加载器（记住筛选）。</summary>
     private void RestoreFilters()
     {
         SelectItemByTag(CmbPlatform, AppSettings.Instance.LastModPlatform);
         SelectItemByTag(CmbType, AppSettings.Instance.LastModType);
         SelectItemByTag(CmbLoader, AppSettings.Instance.LastModLoader);
-        RefreshPlatformUi();
         UpdateFilterSummary();
     }
 
@@ -113,13 +117,44 @@ public partial class ModsPage : Page
     /// <summary>当前搜索的资源类型（本地管理列表跟随切换，PCL 同款）。</summary>
     private string LocalType => (CmbType.SelectedItem as ComboBoxItem)?.Tag as string ?? "mod";
 
+    /// <summary>v0.20.0：常用游戏版本（未安装也可筛选 —— 筛选的是目标 mod 支持的版本，
+    /// 与本机已装版本合并去重，降序排列）。</summary>
+    internal static readonly string[] CommonGameVersions =
+    {
+        "1.21.4", "1.21.3", "1.21.1", "1.21", "1.20.6", "1.20.4", "1.20.2", "1.20.1",
+        "1.20", "1.19.4", "1.19.2", "1.19", "1.18.2", "1.18.1", "1.17.1", "1.16.5",
+        "1.16.1", "1.15.2", "1.14.4", "1.12.2", "1.11.2", "1.10.2", "1.9.4", "1.8.9",
+    };
+
+    /// <summary>按"数字版本"降序排序（1.21.4 > 1.21.1 > 1.21 > 1.20.6…无法解析的排最后）。</summary>
+    internal static int CompareVersions(string a, string b)
+    {
+        var pa = a.Split('.');
+        var pb = b.Split('.');
+        for (var i = 0; i < Math.Max(pa.Length, pb.Length); i++)
+        {
+            var xa = i < pa.Length && int.TryParse(pa[i], out var va) ? va : -1;
+            var xb = i < pb.Length && int.TryParse(pb[i], out var vb) ? vb : -1;
+            if (xa != xb) return xb - xa;
+        }
+        return string.CompareOrdinal(b, a);
+    }
+
     private void RefreshTargets()
     {
-        var versions = App.LauncherService.GetInstalledVersions();
-        CmbTargetVersion.ItemsSource = versions;
-        if (versions.Count > 0)
-            CmbTargetVersion.SelectedItem = versions.Contains(AppSettings.Instance.LastVersion)
-                ? AppSettings.Instance.LastVersion : versions[^1];
+        var installed = App.LauncherService.GetInstalledVersions();
+        var gameVersions = installed
+            .Select(ExtractGameVersion).Where(v => v != null).Select(v => v!)
+            .Concat(CommonGameVersions)
+            .Distinct().OrderBy(v => v, Comparer<string>.Create(CompareVersions))
+            .ToList();
+        CmbTargetVersion.ItemsSource = gameVersions;
+        if (gameVersions.Count > 0)
+        {
+            CmbTargetVersion.SelectedItem = gameVersions.Contains(AppSettings.Instance.LastVersion)
+                ? AppSettings.Instance.LastVersion
+                : installed.Select(ExtractGameVersion).FirstOrDefault(v => v != null) ?? gameVersions[0];
+        }
     }
 
     /// <summary>v0.1.10：外部入口（版本独立设置等）导航到本页后直接选中目标版本。</summary>
@@ -137,23 +172,9 @@ public partial class ModsPage : Page
         return m.Success ? m.Value : null;
     }
 
-    private void RefreshPlatformUi()
-    {
-        // CurseForge 需要用户自己的 API Key，未配置时在副标题给出引导
-        TxtSubtitle.Text = Platform == "curseforge"
-            ? string.Format(App.Current.TryFindResource("S.Mod.SubtitleCF") as string
-                ?? "从 CurseForge 搜索（需在设置中填入免费 API Key）。")
-            : App.Current.TryFindResource("S.Mod.Subtitle") as string ?? "";
-        TxtSubtitle.Text = Platform == "curseforge" && !App.CurseForge.HasKey
-            ? TxtSubtitle.Text + (App.Current.TryFindResource("S.Mod.NeedKey") as string
-                ?? "（尚未配置 API Key：请到「设置」填写，console.curseforge.com 免费申请）")
-            : TxtSubtitle.Text;
-    }
-
     private void CmbPlatform_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded) return;
-        RefreshPlatformUi();
         RememberFilters();
     }
 
@@ -256,7 +277,11 @@ public partial class ModsPage : Page
             ClearLog();
             var page = Math.Max(1, gotoPage ?? 1);
             var index = indexOverride ?? SortIndex;
-            Log(recommend ? S("S.Mod.LoadingRecommend") : reset ? $"搜索 {PlatformName}..." : "翻页...");
+            // v0.20.0：副标题移除后，CurseForge 未配 Key 的引导改在搜索时提示
+            if (Platform == "curseforge" && !App.CurseForge.HasKey)
+                Log(S("S.Mod.NeedKey"));
+            else
+                Log(recommend ? S("S.Mod.LoadingRecommend") : reset ? $"搜索 {PlatformName}..." : "翻页...");
             var offset = PclPager.OffsetOf(page, PclPager.SearchPageSize);
             var (hits, total) = Platform == "curseforge"
                 ? await App.CurseForge.SearchAsync(TxtQuery.Text ?? "", type, index, offset,
@@ -269,6 +294,7 @@ public partial class ModsPage : Page
 
             LstResults.ItemsSource = _pageHits.Select(h =>
             {
+                var (loaderIcon, loaderName) = DetectLoader(h.Categories);
                 var item = new ModRowItem
                 {
                     Title = h.Title,
@@ -277,6 +303,9 @@ public partial class ModsPage : Page
                     AuthorText = string.IsNullOrEmpty(h.Author) ? "" : "@" + h.Author,
                     Hit = h,
                     Badges = BuildBadges(h),
+                    LoaderIcon = loaderIcon,
+                    LoaderName = loaderName,
+                    ZhName = ModNameTranslator.Lookup(h.Slug, h.Title),
                 };
                 // 翻页勾选保持：翻页后恢复之前勾选的行
                 item.IsSelected = _selectedIds.Contains(h.ProjectId);
@@ -335,7 +364,27 @@ public partial class ModsPage : Page
         }
     }
 
-    /// <summary>PCL 式徽章行：平台 / 分类 / 下载量 / 关注 / 更新时间 / 支持版本</summary>
+    /// <summary>v0.20.0：从项目分类识别 mods 加载器 → 图标（与加载器选择窗同一套图标资源）。</summary>
+    internal static readonly string[] LoaderPriority = { "fabric", "forge", "neoforge", "quilt" };
+
+    internal static (string? Icon, string Name) DetectLoader(string[] categories)
+    {
+        foreach (var l in LoaderPriority)
+            if (categories.Contains(l, StringComparer.OrdinalIgnoreCase))
+                return (LoaderIconOf(l), l);
+        return (null, "");
+    }
+
+    internal static string? LoaderIconOf(string loader) => loader switch
+    {
+        "forge" => "/Assets/Anvil.jpg",
+        "neoforge" => "/Assets/NeoForge.jpg",
+        "fabric" => "/Assets/Fabric.jpg",
+        "quilt" => "/Assets/Quilt.jpg",
+        _ => null,
+    };
+
+    /// <summary>徽章行：平台 / 分类 / 下载量 / 关注 / 更新时间 / 支持版本</summary>
     internal static List<string> BuildBadges(ModrinthService.SearchHit h)
     {
         var res = App.Current?.TryFindResource("S.Mod.BadgeDownloads") as string ?? "{0:N0} 下载";
@@ -813,29 +862,53 @@ public partial class ModsPage : Page
             : $"https://modrinth.com/mod/{hit.Slug}";
         try
         {
-            var detail = Platform == "curseforge" && int.TryParse(hit.ProjectId, out var mid)
-                ? await App.CurseForge.GetModDetailAsync(mid)
-                : await App.Modrinth.GetProjectAsync(string.IsNullOrEmpty(hit.Slug) ? hit.ProjectId : hit.Slug);
-            if (!ReferenceEquals(_detailHit, hit)) return; // 用户已切换到别的详情
-            TxtDetailTitle.Text = detail.Title;
-            TxtDetailAuthor.Text = string.IsNullOrEmpty(detail.Author) ? "" : "@" + detail.Author;
-            if (!string.IsNullOrWhiteSpace(detail.Body))
-                TxtDetailBody.Text = detail.Body;
-            else
-                TxtDetailBody.Text = S("S.Mod.DetailNoDesc");
-            if (!string.IsNullOrEmpty(detail.IconUrl))
+            // v0.20.0：详情平台以 hit.Source（命中记录自身的来源）为准 —— 此前读
+            // Platform 下拉框，CurseForge 项目 id 解析失败时会错走 Modrinth 分支，
+            // 用 CF slug 调 Modrinth 端点必然 404（详情"加载失败"的根因之一）
+            string title, author = "", body = "", iconUrl = "", webUrl = "";
+            if (hit.Source == "curseforge")
             {
-                var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                bmp.UriSource = new Uri(detail.IconUrl);
-                bmp.EndInit();
-                bmp.Freeze();
-                ImgDetailIcon.Source = bmp;
-                ImgDetailIcon.Visibility = Visibility.Visible;
-                IcoDetailFallback.Visibility = Visibility.Collapsed;
+                if (!int.TryParse(hit.ProjectId, out var mid))
+                    throw new Exception(S("S.Mod.CfIdInvalid").Length > 0 ? S("S.Mod.CfIdInvalid") : "CurseForge 项目 id 无效。");
+                var detail = await App.CurseForge.GetModDetailAsync(mid);
+                title = detail.Title;
+                author = detail.Author;
+                body = detail.Body;
+                iconUrl = detail.IconUrl ?? "";
+                webUrl = detail.WebUrl;
             }
-            if (!string.IsNullOrEmpty(detail.WebUrl)) _detailUrl = detail.WebUrl;
+            else
+            {
+                var detail = await App.Modrinth.GetProjectAsync(string.IsNullOrEmpty(hit.Slug) ? hit.ProjectId : hit.Slug);
+                title = detail.Title;
+                author = detail.Author;
+                body = detail.Body;
+                iconUrl = detail.IconUrl ?? "";
+                webUrl = detail.WebUrl;
+            }
+            if (!ReferenceEquals(_detailHit, hit)) return; // 用户已切换到别的详情
+            TxtDetailTitle.Text = title;
+            TxtDetailAuthor.Text = string.IsNullOrEmpty(author) ? "" : "@" + author;
+            TxtDetailBody.Text = string.IsNullOrWhiteSpace(body) ? S("S.Mod.DetailNoDesc") : body;
+            if (!string.IsNullOrEmpty(iconUrl))
+            {
+                // v0.20.0：图标加载失败只隐藏图标，不再吞掉整次详情（此前 BitmapImage
+                // 在同一 try 里，网络抖动会导致正文显示"加载失败"）
+                try
+                {
+                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bmp.UriSource = new Uri(iconUrl);
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    ImgDetailIcon.Source = bmp;
+                    ImgDetailIcon.Visibility = Visibility.Visible;
+                    IcoDetailFallback.Visibility = Visibility.Collapsed;
+                }
+                catch { }
+            }
+            if (!string.IsNullOrEmpty(webUrl)) _detailUrl = webUrl;
             BtnDetailDownload.IsEnabled = true;
         }
         catch (Exception ex)

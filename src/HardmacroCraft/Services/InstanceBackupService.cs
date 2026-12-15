@@ -16,9 +16,9 @@ public static class InstanceBackupService
     {
         var src = Path.Combine(AppSettings.Instance.GameRoot, "versions", version);
         if (!Directory.Exists(src)) throw new DirectoryNotFoundException($"版本目录不存在：{src}");
-        Directory.CreateDirectory(HorizonService.DownloadDir);
+        Directory.CreateDirectory(AppSettings.Instance.DownloadsDir);
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        var dest = Path.Combine(HorizonService.DownloadDir, $"HmBackup-{version}-{stamp}.zip");
+        var dest = Path.Combine(AppSettings.Instance.DownloadsDir, $"HmBackup-{version}-{stamp}.zip");
         ZipFile.CreateFromDirectory(src, dest, CompressionLevel.Optimal, includeBaseDirectory: true);
         Services.BootLogger.Info($"备份：{version} → {dest}");
         return dest;

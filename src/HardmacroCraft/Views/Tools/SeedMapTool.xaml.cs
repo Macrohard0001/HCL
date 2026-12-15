@@ -669,6 +669,7 @@ public partial class SeedMapTool : UserControl
             SeedMapImage.Visibility = Visibility.Collapsed;
             TxtCursor.Visibility = Visibility.Collapsed;
             _webMode = true;
+            BtnWebMode.Content = "🗺"; // v0.20.0：切换式按钮 —— 网页模式时图标切为地图
             TxtStatus.Text = (string?)TryFindResource("S.Tool.WebModeOn")
                 ?? "网页探索器已开启（本地 cubiomes-wasm 渲染）。";
             return true;
@@ -676,9 +677,29 @@ public partial class SeedMapTool : UserControl
         catch (Exception ex)
         {
             Services.BootLogger.Error("WebView2 初始化失败: " + Services.BootLogger.Format(ex));
+            // v0.20.0：默认网页模式失败也走系统浏览器兜底（此前静默回退原生地图，
+            // 用户感知就是"网页版不可用"）；自动打开浏览器一次后仍失败才留在原生
+            var autoUrl = Services.ExplorerFallbackServer.Start(
+                Path.Combine(AppContext.BaseDirectory, "Assets", "Web"));
+            var autoQuery = $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
+            if (autoUrl is not null)
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(
+                        new System.Diagnostics.ProcessStartInfo(autoUrl + autoQuery) { UseShellExecute = true });
+                    TxtStatus.Text = (string?)TryFindResource("S.Tool.WebBrowserFallback")
+                        ?? "未检测到 WebView2 运行时，已在系统浏览器打开网页探索器。";
+                    return true;
+                }
+                catch (Exception launchEx)
+                {
+                    Services.BootLogger.Error("网页探索器浏览器兜底失败: " + Services.BootLogger.Format(launchEx));
+                }
+            }
             if (!userInitiated)
             {
-                // v0.19.0：默认网页模式失败 → 回退本地内置原生地图（不弹浏览器打扰）
+                // 浏览器也打不开（无默认浏览器等）→ 静默回退原生地图，不再打扰
                 TxtStatus.Text = (string?)TryFindResource("S.Tool.WebFallbackNative")
                     ?? "WebView2 运行时不可用，已回退原生地图（点 🌐 可在系统浏览器打开网页版）。";
                 return false;
@@ -737,6 +758,7 @@ public partial class SeedMapTool : UserControl
             SeedMapImage.Visibility = Visibility.Visible;
             TxtCursor.Visibility = Visibility.Visible;
             _webMode = false;
+            BtnWebMode.Content = "🌐"; // v0.20.0：切回原生地图恢复 🌐
             TxtStatus.Text = (string?)TryFindResource("S.Tool.WebModeOff") ?? "已回到原生地图。";
         }
     }
@@ -921,8 +943,8 @@ public partial class SeedMapTool : UserControl
         }
         try
         {
-            Directory.CreateDirectory(HorizonService.DownloadDir);
-            var path = Path.Combine(HorizonService.DownloadDir,
+            Directory.CreateDirectory(AppSettings.Instance.DownloadsDir);
+            var path = Path.Combine(AppSettings.Instance.DownloadsDir,
                 $"HmSeedMap-{_seed}-{DateTime.Now:yyyyMMdd-HHmmss}.png");
 
             // 水印：seed / 版本 / 维度 / Y 层（对齐 wkd.gg 导出图）

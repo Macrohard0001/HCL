@@ -18,7 +18,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/BootLogger.cs" Link="Services/BootLogger.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/CrashHelper.cs" Link="Services/CrashHelper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/CrashAnalyzer.cs" Link="Services/CrashAnalyzer.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/HorizonService.cs" Link="Services/HorizonService.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/PlayTimeStore.cs" Link="Services/PlayTimeStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/ProxyHelper.cs" Link="Services/ProxyHelper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/CurseForgeService.cs" Link="Services/CurseForgeService.cs" />
@@ -44,6 +43,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/VersionSettingsStore.cs" Link="Services/VersionSettingsStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/GameInstanceManager.cs" Link="Services/GameInstanceManager.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/LocalMods.cs" Link="Services/LocalMods.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/ModNameTranslator.cs" Link="Services/ModNameTranslator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/PclPager.cs" Link="Services/PclPager.cs" />
     <!-- v0.1.11 -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/LaunchProgressCalc.cs" Link="Services/LaunchProgressCalc.cs" />

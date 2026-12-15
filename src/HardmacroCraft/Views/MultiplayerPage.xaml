@@ -15,10 +15,6 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Style="{StaticResource HmScrollViewer}">
         <StackPanel Margin="24,12,24,16" MaxWidth="760">
 
-            <TextBlock Text="{DynamicResource S.Multi.Title}" Style="{StaticResource HmPageTitle}" />
-            <TextBlock Text="{DynamicResource S.Multi.Hint}" Style="{StaticResource HmHint}"
-                       Margin="0,4,0,18" />
-
             <!-- 开放本机世界 -->
             <Border Style="{DynamicResource HmCard}">
                 <StackPanel>

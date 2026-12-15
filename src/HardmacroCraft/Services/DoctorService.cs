@@ -8,7 +8,7 @@ namespace HardmacroCraft.Services;
 /// v0.16.4：一键诊断报告（doctor）—— 把排障需要的环境信息汇总成一份文本报告
 /// （下载目录 HmDoctor-report.txt），游戏报障/求助发帖时直接附上：
 /// 系统与启动器版本 / 游戏根目录与隔离模式 / 磁盘剩余空间 / 托管与专用内存 /
-/// 托管 Java 清单 / 源与代理 / 已装版本 / Horizon 与基岩版检测结果。
+/// 托管 Java 清单 / 源与代理 / 已装版本 / 基岩版检测结果。
 /// 只收集环境信息，不读存档与账号数据。
 /// </summary>
 public static class DoctorService
@@ -57,10 +57,9 @@ public static class DoctorService
         }
         catch (Exception ex) { sb.AppendLine($"（读取失败：{ex.Message}）"); }
 
-        // Horizon / 基岩版
+        // 基岩版
         sb.AppendLine();
-        sb.AppendLine("== Horizon / 基岩版 ==");
-        sb.AppendLine($"Horizon 安装检测 : {HorizonService.DetectInstall() ?? "未检测到"}");
+        sb.AppendLine("== 基岩版 ==");
         try
         {
             var bedrock = await BedrockService.DetectStoreInstallAsync();
@@ -68,7 +67,7 @@ public static class DoctorService
         }
         catch { sb.AppendLine("基岩版（Store）  : （检测失败）"); }
 
-        var path = Path.Combine(HorizonService.DownloadDir, "HmDoctor-report.txt");
+        var path = Path.Combine(AppSettings.Instance.DownloadsDir, "HmDoctor-report.txt");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllTextAsync(path, sb.ToString(), new UTF8Encoding(false));
         Services.BootLogger.Info($"诊断报告已生成：{path}");

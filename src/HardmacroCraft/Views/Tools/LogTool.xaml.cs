@@ -86,7 +86,7 @@ public partial class LogTool : UserControl
     private void BtnLogsReveal_Click(object sender, RoutedEventArgs e)
     {
         if (Selected is not { } f) { TxtLogsStatus.Text = "请先选择日志。"; return; }
-        try { HorizonService.RevealInExplorer(f.Path); }
+        try { ToolHostWindow.RevealInExplorer(f.Path); }
         catch (Exception ex) { TxtLogsStatus.Text = "打开失败：" + ex.Message; }
     }
 }

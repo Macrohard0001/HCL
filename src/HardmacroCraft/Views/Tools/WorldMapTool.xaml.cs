@@ -44,11 +44,11 @@ public partial class WorldMapTool : UserControl
         {
             BtnMapRender.IsEnabled = false;
             TxtMapStatus.Text = $"正在渲染「{name}」的顶视图（后台解析 region/*.mca）…";
-            var pngPath = Path.Combine(HorizonService.DownloadDir, $"HmMap-{name}-{DateTime.Now:yyyyMMdd-HHmmss}.png");
+            var pngPath = Path.Combine(AppSettings.Instance.DownloadsDir, $"HmMap-{name}-{DateTime.Now:yyyyMMdd-HHmmss}.png");
             var result = await Task.Run(() =>
             {
                 var (png, w, h, info, ok, skip) = WorldMapRenderer.RenderWorld(dir);
-                Directory.CreateDirectory(HorizonService.DownloadDir);
+                Directory.CreateDirectory(AppSettings.Instance.DownloadsDir);
                 File.WriteAllBytes(pngPath, png);
                 return (Info: info, Chunks: ok, Skipped: skip);
             });

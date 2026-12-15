@@ -14,9 +14,9 @@
     <Copyright>Copyright (c) 2026 Fox_Ryn (Macrohard0001)</Copyright>
     <FileDescription>Hardmacro Craft Launcher</FileDescription>
     <RootNamespace>HardmacroCraft</RootNamespace>
-    <Version>0.19.0</Version>
-    <AssemblyVersion>0.19.0.0</AssemblyVersion>
-    <FileVersion>0.19.0.0</FileVersion>
+    <Version>0.20.0</Version>
+    <AssemblyVersion>0.20.0.0</AssemblyVersion>
+    <FileVersion>0.20.0.0</FileVersion>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -47,6 +47,7 @@
     <Resource Include="Assets\icon.ico" />
     <!-- v0.16.22：网页探索器（本地 HTML + cubiomes-wasm，WebView2 经虚拟域名 hcl.web 加载） -->
     <None Include="Assets\Web\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Assets\Data\mod-names-zh.json" />
     <Resource Include="Assets\icon.jpg" />
     <Resource Include="Assets\grass.jpg" />
     <Resource Include="Assets\Anvil.jpg" />

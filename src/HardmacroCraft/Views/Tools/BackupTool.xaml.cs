@@ -32,7 +32,7 @@ public partial class BackupTool : UserControl
             TxtBackupStatus.Text = $"备份「{ver}」中（整个版本目录打成 zip，含隔离实例数据）…";
             var path = await Task.Run(() => InstanceBackupService.Backup(ver));
             TxtBackupStatus.Text = "✓ 备份完成：" + path;
-            HorizonService.RevealInExplorer(path);
+            ToolHostWindow.RevealInExplorer(path);
         }
         catch (Exception ex) { TxtBackupStatus.Text = "备份失败：" + ex.Message; }
         finally { BtnBackupDo.IsEnabled = true; }

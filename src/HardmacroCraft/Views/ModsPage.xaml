@@ -5,22 +5,17 @@
 
     <!-- v0.1.7：主容器不再滚动（响应式）—— 结果列表撑满剩余空间，仅列表内部滚动。
          v0.1.11：本机 Mod 管理已迁移至「版本设置 → Mod 管理」（每版本独立管理，PCL 式）。 -->
-    <Grid Margin="32,24,32,24">
+    <!-- v0.20.0：顶部副标题整行移除（侧栏已标明页面，CurseForge 未配 Key 的提示改走底部状态行）；排版收紧 -->
+    <Grid Margin="24,14,24,14">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,2">
-            <!-- v0.1.13：去除页内主标题（侧栏已标明页面），仅保留副标题 -->
-            <TextBlock x:Name="TxtSubtitle" Style="{StaticResource HmPageSubtitle}" Text="{DynamicResource S.Mod.Subtitle}" />
-        </StackPanel>
-
-        <!-- 搜索工具条（v0.1.8：筛选收进「筛选」按钮 + 弹出卡片，PCL 式；工具条不再平铺下拉框） -->
-        <Border Grid.Row="1" Style="{DynamicResource HmCard}" Margin="0,0,0,12">
+        <!-- 搜索工具条（v0.1.8：筛选收进「筛选」按钮 + 弹出卡片；工具条不再平铺下拉框） -->
+        <Border Grid.Row="0" Style="{DynamicResource HmCard}" Margin="0,0,0,10">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -47,7 +42,7 @@
         </Border>
 
         <!-- v0.1.8 筛选弹出卡片（PCL 式：按钮弹出 / 点外部关闭 / 选择即生效并记忆） -->
-        <Popup Grid.Row="1" x:Name="PupFilter" PlacementTarget="{Binding ElementName=BtnFilter}"
+        <Popup Grid.Row="0" x:Name="PupFilter" PlacementTarget="{Binding ElementName=BtnFilter}"
                Placement="Bottom" StaysOpen="False" AllowsTransparency="True" VerticalOffset="6">
             <Border Width="344" CornerRadius="{DynamicResource HmCornerRadius10}" Padding="16,14"
                     Background="{DynamicResource ApplicationBackgroundBrush}"
@@ -123,7 +118,7 @@
 
         <!-- 搜索结果（PCL 式信息卡行；v0.1.8：撑满剩余空间 + 列表虚拟化回收）
              v0.1.5：同一格子叠放 搜索过渡层 / 空结果提示 / 模组详情页（覆盖层，PCL 式页内切换） -->
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
@@ -133,16 +128,17 @@
                      PreviewMouseLeftButtonUp="LstResults_PreviewMouseUp">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <Grid Margin="12,10">
+                        <Grid Margin="10,8">
                             <Grid.ColumnDefinitions>
-                                <!-- v0.17.0：34 → 40 —— Wpf.Ui 复选框模板比 Win10 宽，34px 列
-                                     居中溢出后右缘被第 1 列图标底裁掉（用户实测） -->
-                                <ColumnDefinition Width="40" />
+                                <!-- v0.20.0：40 → 46 并给复选框留出横向余量 —— Win10/Metro 主题下
+                                     复选框模板更宽，40px 列仍会把勾选框右缘裁掉（用户复现） -->
+                                <ColumnDefinition Width="46" />
                                 <ColumnDefinition Width="56" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                      MinWidth="28" MinHeight="24" Margin="2,0,0,0"
                                       VerticalAlignment="Center" HorizontalAlignment="Center"
                                       Checked="ChkSelect_Changed" Unchecked="ChkSelect_Changed" />
                             <Border Grid.Column="1" Width="52" Height="52" CornerRadius="{DynamicResource HmCornerRadius9}"
@@ -151,14 +147,44 @@
                             </Border>
                             <StackPanel Grid.Column="2" Margin="12,0" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
+                                    <!-- v0.20.0：mods 加载器图标（Forge/Fabric/NeoForge/Quilt，从分类识别） -->
+                                    <Image Source="{Binding LoaderIcon}" Width="20" Height="20" Stretch="Uniform"
+                                           Margin="0,0,7,0" VerticalAlignment="Center"
+                                           ToolTip="{Binding LoaderName}">
+                                        <Image.Style>
+                                            <Style TargetType="Image">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding LoaderIcon}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Image.Style>
+                                    </Image>
                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14.5"
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <!-- v0.20.0：中文译名（内置精选词典，像某些启动器那样给流行 mod 补中文名） -->
+                                    <TextBlock Text="{Binding ZhName}" FontSize="12" Margin="8,0,0,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ZhName}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                     <TextBlock Text="{Binding AuthorText}" FontSize="11.5" Margin="10,0,0,0"
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                                 </StackPanel>
-                                <TextBlock Text="{Binding Description}" FontSize="12" Margin="0,2,0,5"
+                                <TextBlock Text="{Binding Description}" FontSize="12" Margin="0,2,0,4"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextTrimming="CharacterEllipsis" MaxHeight="34" TextWrapping="Wrap" />
                                 <!-- 徽章行：分类 / 下载 / 关注 / 更新时间 / 支持版本 -->
@@ -253,8 +279,8 @@
         </Grid>
 
         <!-- 本机 Mod 管理（PCL 式：列出 / 禁用 / 启用 / 删除） -->
-        <!-- 批量操作条（PCL 式：勾选后一键批量安装） -->
-        <Border Grid.Row="3" x:Name="PnlBatch" Style="{DynamicResource HmCard}" Margin="0,0,0,12"
+        <!-- 批量操作条（勾选后一键批量安装） -->
+        <Border Grid.Row="2" x:Name="PnlBatch" Style="{DynamicResource HmCard}" Margin="0,0,0,10"
                 Visibility="Collapsed">
             <StackPanel Orientation="Horizontal">
                 <ui:SymbolIcon Symbol="CheckboxChecked24" FontSize="16" VerticalAlignment="Center"
@@ -287,7 +313,7 @@
 
         <!-- v0.15.0：PCL 式翻页条（替代"加载更多"，超大列表翻页浏览）；
              翻页行内的提示文本仅在有话要说时短暂出现（错误 / 安装反馈），空闲不占版面 -->
-        <StackPanel Grid.Row="4" Margin="0,10,0,0">
+        <StackPanel Grid.Row="3" Margin="0,8,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <StackPanel x:Name="PnlPager" Orientation="Horizontal" VerticalAlignment="Center" />
                 <TextBlock x:Name="TxtTotal" Style="{StaticResource HmHint}" Margin="10,0,0,0"

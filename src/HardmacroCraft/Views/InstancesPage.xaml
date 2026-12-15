@@ -10,11 +10,6 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,12">
-            <!-- v0.1.13：去除页内主标题（侧栏已标明页面），仅保留副标题 -->
-            <TextBlock Style="{StaticResource HmPageSubtitle}" Text="{DynamicResource S.Inst.Subtitle}" />
-        </StackPanel>
-
         <ScrollViewer Grid.Row="1" Style="{StaticResource HmScrollViewer}">
             <StackPanel>
                 <TextBlock x:Name="TxtEmpty" Text="{DynamicResource S.Inst.Empty}"

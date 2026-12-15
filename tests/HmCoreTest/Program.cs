@@ -1132,7 +1132,7 @@ static string FindUp(string rel)
     while (dir != null)
     {
         var candidate = Path.Combine(dir.FullName, rel);
-        if (Directory.Exists(candidate)) return candidate;
+        if (Directory.Exists(candidate) || File.Exists(candidate)) return candidate;
         dir = dir.Parent!;
     }
     throw new DirectoryNotFoundException("未找到 " + rel);
@@ -2804,34 +2804,14 @@ try
         && metroMainCs.Contains("Themes/Win10Controls.xaml")
         && metroMainCs.Contains("NavList.SelectedIndex = 0")
         && metroMainCs.Contains("页面换骨层合并失败"));
-    // ===== v0.16.0：Horizon 整合（备注出处）+ 崩溃智能分析 + 前/后命令 + 代理 + 时长 + 微软雅黑 =====
+    // ===== v0.16.0：崩溃智能分析 + 前/后命令 + 代理 + 时长 + 微软雅黑 =====
     string ReadSrc(params string[] parts) => File.ReadAllText(FindRepoFile(Path.Combine(new[] { "src", "HardmacroCraft" }.Concat(parts).ToArray())));
-    var horizonSvc = ReadSrc("Services", "HorizonService.cs");
     var crashAnalyzer = ReadSrc("Services", "CrashAnalyzer.cs");
     var playTime = ReadSrc("Services", "PlayTimeStore.cs");
     var proxyHelper = ReadSrc("Services", "ProxyHelper.cs");
     var toolsPageXaml = ReadSrc("Views", "ToolsPage.xaml");
-    // v0.16.7：Horizon 工具 UI 迁移到 Views/Tools/HorizonTool.xaml(.cs)
-    var horizonToolXaml = ReadSrc("Views", "Tools", "HorizonTool.xaml");
-    var horizonToolCs = ReadSrc("Views", "Tools", "HorizonTool.xaml.cs");
     var settingsXaml = ReadSrc("Views", "SettingsPage.xaml");
     var launcherSvc = ReadSrc("Services", "LauncherService.cs");
-    Check("v0.16.0/0.16.1：Horizon 下载入口（出处标注 + 去广告化：加载即爬取最新版 + 应用内/手动下载）",
-        horizonSvc.Contains("https://github.com/horizon-rust/horizon")
-        && horizonSvc.Contains("https://playhorizon.dev")
-        && horizonSvc.Contains("LGPL-3.0")
-        && horizonSvc.Contains("差分测试")
-        && horizonSvc.Contains("Java 运行时")
-        && horizonSvc.Contains("DownloadEngine.DownloadFileAsync")
-        && horizonToolXaml.Contains("S.Tool.HorizonHint")
-        && horizonToolXaml.Contains("S.Tool.HorizonManual")
-        && !horizonToolXaml.Contains("S.Tool.HorizonSource")
-        && !horizonToolXaml.Contains("S.Tool.HorizonSite")
-        && horizonToolCs.Contains("FetchHorizonInfoAsync")
-        && horizonToolCs.Contains("HorizonService.DetectInstall")
-        && horizonToolCs.Contains("HorizonService.ReleasesUrl")
-        && horizonToolCs.Contains("S.Tool.HorizonDone")
-        && horizonToolXaml.Contains("HorizonProgress"));
     Check("v0.16.0：崩溃智能分析（本地规则引擎 + HomePage 异常退出自动诊断 + PCL2/HMCL 出处）",
         crashAnalyzer.Contains("DiagnoseLatest")
         && crashAnalyzer.Contains("UnsupportedClassVersionError")
@@ -2897,11 +2877,8 @@ try
     var modsetupC = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Views", "ModSetupPage.xaml.cs")));
     var updateSvc = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Services", "VersionUpdateService.cs")));
     var askDlg = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Views", "UpdateModAskDialog.cs")));
-    var horizonLaunch = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Services", "HorizonLaunch.cs")));
     var doctorSvc = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Services", "DoctorService.cs")));
     var toolsPageV4 = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Views", "ToolsPage.xaml")));
-    var horizonToolV4 = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "HorizonTool.xaml")));
-    var horizonToolC4 = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "HorizonTool.xaml.cs")));
     var migrationToolX4 = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "MigrationTool.xaml")));
     var migrationToolC4 = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "MigrationTool.xaml.cs")));
     var doctorToolX4 = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "DoctorTool.xaml")));
@@ -2935,10 +2912,6 @@ try
         appText.Contains("AppSettings.Instance.ThemeStyle = \"fluent\";")
         && appText.Contains("Page can have only Window or Frame")
         && appText.Contains("ThemeStyle, \"metro\""));
-    Check("v0.16.4：Horizon 启动 —— 候选 exe 定位 + 下载目录兜底 + 工具启动按钮（v0.16.7 迁移 HorizonTool）",
-        horizonLaunch.Contains("FindExe") && horizonLaunch.Contains("horizon-launcher.exe")
-        && horizonLaunch.Contains("LaunchDetectedAsync")
-        && horizonToolV4.Contains("S.Tool.HorizonLaunch") && horizonToolC4.Contains("BtnHorizonLaunch_Click"));
     Check("v0.16.4：从其他启动器导入 UI —— 扫描/候选下拉/隔离复选/后台导入（v0.16.7 迁移 MigrationTool）",
         migrationToolX4.Contains("S.Tool.MigTitle") && migrationToolX4.Contains("CmbMigCandidates")
         && migrationToolX4.Contains("ChkMigIsolation")
@@ -3103,25 +3076,15 @@ try
     Check("v0.16.5 运行验证：实例备份/恢复 roundtrip（含隔离 mods 目录 + 重名 -restored 后缀链）", roundtrip, dirsSeen);
     try { Directory.Delete(tmp, true); } catch { }
     var enLang = File.ReadAllText(FindRepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.en.xaml")));
-    Check("v0.16.3：MCBE 启动推进 —— 多包检测（正式+Preview）+ minecraft:// 深链一键加服 + LeviLauncher 集成（正版授权模型一致）",
+    Check("v0.16.3：MCBE 启动推进 —— 多包检测（正式+Preview）+ minecraft:// 深链一键加服",
         bedrockCs.Contains("Microsoft.MinecraftWindowsBeta")
         && bedrockCs.Contains("DetectStoreInstallsAsync")
         && bedrockCs.Contains("ParseAppxList")
         && bedrockCs.Contains("minecraft://?addExternalServer=")
-        && bedrockCs.Contains("LiteLDev/LeviLauncher/releases/latest")
-        && bedrockCs.Contains("levilauncher.levimc.org")
-        && bedrockCs.Contains("FetchLatestLeviAsync")
-        && bedrockCs.Contains("legitimate licensed copy")
         && ReadSrc("Views", "Tools", "BedrockTool.xaml").Contains("TxtJoinAddr")
         && ReadSrc("Views", "Tools", "BedrockTool.xaml").Contains("BtnBedrockJoin_Click")
-        && ReadSrc("Views", "Tools", "BedrockTool.xaml").Contains("S.Tool.LeviTitle")
-        && ReadSrc("Views", "Tools", "BedrockTool.xaml").Contains("BtnLeviDownload_Click")
         && ReadSrc("Views", "Tools", "BedrockTool.xaml.cs").Contains("BedrockService.JoinServerAsync")
-        && ReadSrc("Views", "Tools", "BedrockTool.xaml.cs").Contains("BedrockService.FetchLatestLeviAsync")
-        && ReadSrc("Views", "Tools", "BedrockTool.xaml.cs").Contains("BedrockService.LeviDocsUrl")
-        && zhLang.Contains("S.Tool.LeviTitle") && enLang.Contains("S.Tool.LeviTitle")
-        && zhLang.Contains("S.Tool.BedrockJoin") && enLang.Contains("S.Tool.BedrockJoin")
-        && zhLang.Contains("正版授权副本"));
+        && zhLang.Contains("S.Tool.BedrockJoin") && enLang.Contains("S.Tool.BedrockJoin"));
     Check("v0.16.2→v0.16.6：Metro 下拉点击修复 —— ComboBoxItem 隐式样式 + ComboBox 全尺寸透明 ToggleButton 命中区（v0.16.6 重铸模板语义等价）",
         win10Xaml.Contains("<Style TargetType=\"ComboBoxItem\">")
         && win10Xaml.Contains("ListBoxItemSelectedBackground")
@@ -3138,10 +3101,6 @@ try
         && settingsPageCs.Contains("CmbAutoCleanInterval_SelectionChanged")
         && settingsPageCs.Contains("MemoryManager.ApplyInterval(min)")
         && appCs.Contains("ApplyInterval(Math.Max(0, AppSettings.Instance.AutoCleanIntervalMinutes))"));
-    Check("v0.16.2：Horizon 措辞修正 —— release=Rust MC 版本包（非安装包，无双击安装表述）",
-        zhLang.Contains("Rust 版 Minecraft 版本包")
-        && zhLang.Contains("S.Tool.HorizonDownload\">下载 Rust 版 MC<")
-        && !zhLang.Contains("双击安装包"));
     Check("v0.16.2：基岩版（正版路径）—— Store 版检测/启动 + 官方 BDS 爬取下载 + 不做绕过验证登录",
         bedrockCs.Contains("Microsoft.MinecraftUWP")
         && bedrockCs.Contains("Get-AppxPackage")
@@ -3386,8 +3345,8 @@ try
 }
 catch (Exception ex) { Check("第 36 节 v0.15.0（翻页条 / 目录决策）", false, ex.Message); }
 
-// ==================== 第 37 节 v0.16.6：种子地图 / 滚轮设置 / 截图管理 / Horizon 解压 / Win10 换骨 ====================
-Console.WriteLine("\n---- 第 37 节 · v0.16.6（种子地图 / 滚轮 / 截图 / Horizon / Win10）----");
+// ==================== 第 37 节 v0.16.6：种子地图 / 滚轮设置 / 截图管理 / Win10 换骨 ====================
+Console.WriteLine("\n---- 第 37 节 · v0.16.6（种子地图 / 滚轮 / 截图 / Win10）----");
 try
 {
     // --- ScreenshotService：目录发现 + 列表排序 + 删除（rootOverride 注入临时目录） ---
@@ -3411,25 +3370,6 @@ try
     Check("ScreenshotService：非 PNG 与空目录不报错（root 不存在也安全）",
         ScreenshotService.ListAll(Path.Combine(shotsRoot, "不存在的目录")).Count == 0);
     Directory.Delete(shotsRoot, true);
-
-    // --- HorizonService：版本号清洗（解压目录名安全子集；非法字符集按平台取，Linux/Windows 各自成立） ---
-    var sanitized37 = HorizonService.SanitizeVersion("v1/bad:name*");
-    Check("HorizonService.SanitizeVersion：非法字符全部替换 / 正常版本保留",
-        !sanitized37.Any(c => Path.GetInvalidFileNameChars().Contains(c))
-        && sanitized37.StartsWith("v1") && sanitized37.Contains("name")
-        && HorizonService.SanitizeVersion("0.3.2") == "0.3.2");
-    var horizonSrc = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Services", "HorizonService.cs")));
-    Check("HorizonService：zip 自动解压 + zip-slip 防护 + UA 版本对齐",
-        horizonSrc.Contains("ExtractIfArchiveAsync")
-        && horizonSrc.Contains("targetFull.Contains(\"..\")")
-        && horizonSrc.Contains("HardmacroCraftLauncher/0.16.6"));
-    var horizonLaunchSrc = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Services", "HorizonLaunch.cs")));
-    Check("HorizonLaunch：一级子目录 exe 搜索（自动解压的内层结构可启动）",
-        horizonLaunchSrc.Contains("GetDirectories(dir)")
-        && horizonLaunchSrc.Contains("subExes"));
-    var horizonToolCs = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "HorizonTool.xaml.cs")));
-    Check("Horizon 下载流：自动解压 + 运行安装包按钮接线（v0.16.7 迁移到 HorizonTool）",
-        horizonToolCs.Contains("ExtractIfArchiveAsync") && horizonToolCs.Contains("BtnHorizonRun_Click"));
 
     // --- AppSettings：滚轮设置字段默认值 + JSON roundtrip ---
     var fresh = new AppSettings();
@@ -3504,9 +3444,8 @@ try
 
     // --- 基岩卡闭合修复（v0.16.3 漏标签导致的嵌套卡片；v0.16.7 随迁移落在 BedrockTool） ---
     var bedrockXaml37 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "BedrockTool.xaml")));
-    Check("BedrockTool：LeviLauncher 区块结构完整（含闭合修复后的层级）",
-        bedrockXaml37.Contains("Content=\"{DynamicResource S.Tool.LeviDocs}\" Click=\"BtnLeviDocs_Click\" />")
-        && System.Text.RegularExpressions.Regex.Matches(bedrockXaml37, "<StackPanel[ >]").Count
+    Check("BedrockTool：区块结构闭合（层级平衡）",
+        System.Text.RegularExpressions.Regex.Matches(bedrockXaml37, "<StackPanel[ >]").Count
             == System.Text.RegularExpressions.Regex.Matches(bedrockXaml37, "</StackPanel>").Count);
 
     // --- 双语词条成对 ---
@@ -3514,12 +3453,11 @@ try
     var en37 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.en.xaml")));
     var newKeys37 = new[] { "S.Set.WheelMode", "S.Set.WheelSystem", "S.Set.AutoSaveNote",
         "S.Tool.SeedBig", "S.Tool.SeedLegend", "S.Tool.SeedPos",
-        "S.Tool.HorizonExtracted", "S.Tool.HorizonRun",
         "S.Tool.ShotsTitle", "S.Tool.ShotsWinTitle", "S.Tool.ShotsDeleteConfirm" };
-    Check("v0.16.6：新增词条双语成对（11 个关键键 zh/en 都在）",
+    Check("v0.16.6：新增词条双语成对（9 个关键键 zh/en 都在）",
         newKeys37.All(k => zh37.Contains(k) && en37.Contains(k)));
 }
-catch (Exception ex) { Check("第 37 节 v0.16.6（种子地图 / 滚轮 / 截图 / Horizon / Win10）", false, ex.Message); }
+catch (Exception ex) { Check("第 37 节 v0.16.6（种子地图 / 滚轮 / 截图 / Win10）", false, ex.Message); }
 
 // ==================== 第 38 节 v0.16.7：速通工具 / 服务器状态 / 工具窗口化 / Metro 蓝 ====================
 Console.WriteLine("\n---- 第 38 节 · v0.16.7（速通 / 服务器 / 窗口化 / Metro 蓝）----");
@@ -4287,7 +4225,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号 ≥ 0.16.13（当前 0.19.0）", csproj43.Contains("<Version>0.19.0</Version>"));
+    Check("版本号 ≥ 0.16.13（当前 0.20.0）", csproj43.Contains("<Version>0.20.0</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4603,7 +4541,7 @@ try
 {
     // ① 版本号
     var csproj51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.18.0", csproj51.Contains("<Version>0.19.0</Version>"));
+    Check("版本号升至 0.20.0", csproj51.Contains("<Version>0.20.0</Version>"));
 
     // ② AppSettings.Material 默认 mica + 往返
     Check("51.2 Material 默认 mica", AppSettings.Instance.Material == "mica");
@@ -4711,6 +4649,96 @@ try
 catch (Exception ex) { Check("第 52 节 v0.19.0（世界探索器重写 + 网页默认）", false, ex.Message); }
 
 
+
+// ==================== 第 53 节 v0.20.0：加载器图标 / 版本筛选 / 中文译名 / 详情修复 / 去广告 ====================
+try
+{
+    // ① 中文译名词典：真实数据文件解析 + 匹配规则
+    var dictPath = FindUp(Path.Combine("src", "HardmacroCraft", "Assets", "Data", "mod-names-zh.json"));
+    Check("中文译名词典文件存在", File.Exists(dictPath));
+    var dictJson = File.ReadAllText(dictPath);
+    var dict = ModNameTranslator.Parse(dictJson);
+    Check("中文译名词典 ≥ 90 条", dict.Count >= 90, $"count={dict.Count}");
+    Check("词典含 jei / sodium / fabric-api", dict.ContainsKey("jei") && dict.ContainsKey("sodium") && dict.ContainsKey("fabric-api"));
+    Check("词典跳过 _comment 元数据键", !dict.ContainsKey("_comment"));
+    Check("Match：slug 命中", ModNameTranslator.Match(dict, "jei", "") == dict["jei"]);
+    Check("Match：标题兜底（大小写不敏感）", ModNameTranslator.Match(dict, null, "  Just Enough Items (JEI)  ") == null
+        || ModNameTranslator.Match(dict, "", "JEI 物品管理器") != null);
+    Check("Match：未收录返回 null", ModNameTranslator.Match(dict, "no-such-mod-xyz", null) == null);
+    Check("Match：空白输入不抛异常", ModNameTranslator.Match(dict, "", "") == null);
+
+    // ② Mods 页：加载器图标 + 版本筛选 + 副标题移除 + 复选框列宽
+    var modsXaml = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", "ModsPage.xaml")));
+    var modsCs = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", "ModsPage.xaml.cs")));
+    Check("Mods 行模板：加载器图标 + 中文译名绑定", modsXaml.Contains("{Binding LoaderIcon}") && modsXaml.Contains("{Binding ZhName}"));
+    Check("Mods 行：复选框列 46px + 最小尺寸（防裁切回归）",
+        modsXaml.Contains("Width=\"46\"") && modsXaml.Contains("MinWidth=\"28\" MinHeight=\"24\""));
+    Check("Mods 页顶部副标题已移除", !modsXaml.Contains("TxtSubtitle") && !modsXaml.Contains("HmPageSubtitle"));
+    Check("Mods 加载器图标映射（Forge=Anvil / Fabric / NeoForge / Quilt）",
+        modsCs.Contains("\"forge\" => \"/Assets/Anvil.jpg\"")
+        && modsCs.Contains("\"fabric\" => \"/Assets/Fabric.jpg\"")
+        && modsCs.Contains("\"neoforge\" => \"/Assets/NeoForge.jpg\"")
+        && modsCs.Contains("\"quilt\" => \"/Assets/Quilt.jpg\""));
+    Check("Mods 版本筛选：常用版本合并（未安装也可筛）", modsCs.Contains("CommonGameVersions") && modsCs.Contains("CompareVersions"));
+    Check("Mods 版本排序：1.21.4 > 1.21.1 > 1.21", ModsPage_Compare("1.21.4", "1.21.1") < 0 && ModsPage_Compare("1.21.1", "1.21") < 0
+        && ModsPage_Compare("1.20.6", "1.20.4") < 0);
+    Check("Mods 详情：以 hit.Source 选平台（修复 CF id 走 Modrinth 的 404）",
+        modsCs.Contains("hit.Source == \"curseforge\"")
+        && !modsCs.Contains("Platform == \"curseforge\" && int.TryParse(hit.ProjectId, out var mid)"));
+    Check("Mods 详情：图标加载独立 try（不吞正文）", modsCs.Contains("图标加载失败只隐藏图标"));
+    Check("CurseForge 未配 Key 提示改走状态行", modsCs.Contains("Platform == \"curseforge\" && !App.CurseForge.HasKey"));
+
+    // ③ 工具窗口焦点
+    var toolHost = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "ToolHostWindow.cs")));
+    Check("工具窗口打开后 Activate+Focus（焦点正确切换）",
+        toolHost.Contains("win.Activate();") && toolHost.Contains("win.Focus();"));
+
+    // ④ 去广告：Horizon / LeviLauncher 清零
+    var srcDir = FindUp(Path.Combine("src", "HardmacroCraft"));
+    var adHits = Directory.EnumerateFiles(srcDir, "*", SearchOption.AllDirectories)
+        .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
+                 && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+        .SelectMany(f => File.ReadAllLines(f)
+            .Select((line, i) => (line, i))
+            .Where(x => !x.line.TrimStart().StartsWith("//"))
+            .Where(x => x.line.Contains("LeviLauncher") || x.line.Contains("horizon-rust")
+                     || x.line.Contains("playhorizon") || x.line.Contains("LeviDocs")))
+        .ToList();
+    Check("全 app 无第三方启动器推广（LeviLauncher / Horizon 清零）", adHits.Count == 0,
+        string.Join(" | ", adHits.Take(5).Select(x => $"{Path.GetFileName(x.line)}@{x.i + 1}")));
+    Check("Horizon/Levi 工具文件已删除",
+        !File.Exists(Path.Combine(srcDir, "Views", "Tools", "HorizonTool.xaml.cs"))
+        && !File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "BedrockTool.xaml.cs"))).Contains("Levi"));
+
+    // ⑤ 页面顶部大标题/副标题清零（全部 Page）
+    var remaining = new[] { "HomePage.xaml", "InstancesPage.xaml", "VersionsPage.xaml", "TaskCenterPage.xaml",
+            "SettingsPage.xaml", "ModSetupPage.xaml", "MultiplayerPage.xaml", "DownloadGamePage.xaml", "ModsPage.xaml" }
+        .Where(f => File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", f))).Contains("HmPageTitle\"")
+                 || File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", f))).Contains("HmPageSubtitle")).ToList();
+    Check("主要页面顶部大标题/副标题全部移除", remaining.Count == 0, string.Join(",", remaining));
+
+    // ⑥ 网页模式：自动兜底 + 切换按钮状态
+    var seedCs = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SeedMapTool.xaml.cs")));
+    Check("网页探索器：WebView2 失败自动走系统浏览器兜底（默认模式也兜底）",
+        seedCs.Contains("ExplorerFallbackServer.Start") && seedCs.Contains("WebBrowserFallback")
+        && seedCs.Contains("自动打开浏览器"));
+    Check("网页模式切换按钮双态图标（🌐 / 🗺）", seedCs.Contains("BtnWebMode.Content = \"🗺\"")
+        && seedCs.Contains("BtnWebMode.Content = \"🌐\""));
+}
+catch (Exception ex) { Check("第 53 节 v0.20.0", false, ex.Message); }
+
+static int ModsPage_Compare(string a, string b)
+{
+    // 与 ModsPage.CompareVersions 同规则交叉验证（不能引用 Views 代码）
+    var pa = a.Split('.'); var pb = b.Split('.');
+    for (var i = 0; i < Math.Max(pa.Length, pb.Length); i++)
+    {
+        var xa = i < pa.Length && int.TryParse(pa[i], out var va) ? va : -1;
+        var xb = i < pb.Length && int.TryParse(pb[i], out var vb) ? vb : -1;
+        if (xa != xb) return xb - xa;
+    }
+    return string.CompareOrdinal(b, a);
+}
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");

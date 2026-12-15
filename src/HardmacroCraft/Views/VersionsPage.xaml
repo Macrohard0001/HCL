@@ -14,8 +14,7 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,2">
-            <!-- v0.1.13：去除页内主标题（侧栏已标明页面），仅保留副标题 -->
-            <TextBlock Style="{StaticResource HmPageSubtitle}" Text="{DynamicResource S.Ver.Subtitle}" />
+            <!-- v0.20.0：顶部副标题移除 —— 此行保留占位（内容行号依赖网格行定义） -->
         </StackPanel>
 
         <!-- v0.1.6 搜索（同类启动器式：版本多了以后快速定位）；右侧显示版本总数 -->

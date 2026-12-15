@@ -106,6 +106,7 @@ public partial class ModpacksPage : Page
                 h.Title,
                 h.Description,
                 Slug = h.Slug,
+                Hit = h, // 详情页单击进入需要完整 SearchHit（复用 ModsPage.BuildBadges 等）
                 IconUrl = string.IsNullOrEmpty(h.IconUrl) ? null : h.IconUrl,
                 AuthorText = string.IsNullOrEmpty(h.Author) ? "" : "@" + h.Author,
                 Badges = ModsPage.BuildBadges(h),
@@ -280,5 +281,82 @@ public partial class ModpacksPage : Page
         var bad = Path.GetInvalidFileNameChars();
         var clean = new string(name.Where(c => !bad.Contains(c)).ToArray()).Trim();
         return clean.Length == 0 ? "modpack" : clean;
+    }
+
+    // ---------- 详情页（PCL 式：单击结果行进入，返回按钮回列表，与 ModsPage 同款） ----------
+
+    private ModrinthService.SearchHit? _detailHit;
+    private string _detailUrl = "";
+
+    /// <summary>单击结果行 → 详情页（安装按钮点击不触发，与 ModsPage 同款判定）。</summary>
+    private void LstResults_PreviewMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject d &&
+            (FindAncestor<System.Windows.Controls.Button>(d) != null ||
+             FindAncestor<System.Windows.Controls.CheckBox>(d) != null)) return;
+        if (_busy) return;
+        var item = LstResults.SelectedItem;
+        var hit = item?.GetType().GetProperty("Hit")?.GetValue(item) as ModrinthService.SearchHit;
+        if (hit != null) _ = OpenDetailAsync(hit);
+    }
+
+    private static T? FindAncestor<T>(DependencyObject d) where T : DependencyObject
+    {
+        while (d != null && d is not T) d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+        return d as T;
+    }
+
+    private async Task OpenDetailAsync(ModrinthService.SearchHit hit)
+    {
+        _detailHit = hit;
+        PnlDetail.Visibility = Visibility.Visible;
+        ImgDetailIcon.Visibility = Visibility.Collapsed;
+        IcoDetailFallback.Visibility = Visibility.Visible;
+        TxtDetailTitle.Text = hit.Title;
+        TxtDetailAuthor.Text = string.IsNullOrEmpty(hit.Author) ? "" : "@" + hit.Author;
+        TxtDetailBadges.Text = string.Join("  ·  ", ModsPage.BuildBadges(hit));
+        TxtDetailBody.Text = S("S.Mod.DetailLoading");
+        _detailUrl = $"https://modrinth.com/project/{hit.Slug}";
+        try
+        {
+            var detail = await App.Modrinth.GetProjectAsync(
+                string.IsNullOrEmpty(hit.Slug) ? hit.ProjectId : hit.Slug);
+            if (!ReferenceEquals(_detailHit, hit)) return; // 用户已切换到别的详情
+            TxtDetailTitle.Text = detail.Title;
+            TxtDetailAuthor.Text = string.IsNullOrEmpty(detail.Author) ? "" : "@" + detail.Author;
+            TxtDetailBody.Text = string.IsNullOrWhiteSpace(detail.Body)
+                ? S("S.Mod.DetailNoDesc") : detail.Body;
+            if (!string.IsNullOrEmpty(detail.IconUrl))
+            {
+                var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bmp.UriSource = new Uri(detail.IconUrl);
+                bmp.EndInit();
+                bmp.Freeze();
+                ImgDetailIcon.Source = bmp;
+                ImgDetailIcon.Visibility = Visibility.Visible;
+                IcoDetailFallback.Visibility = Visibility.Collapsed;
+            }
+            if (!string.IsNullOrEmpty(detail.WebUrl)) _detailUrl = detail.WebUrl;
+        }
+        catch (Exception ex)
+        {
+            if (ReferenceEquals(_detailHit, hit))
+                TxtDetailBody.Text = S("S.Mod.DetailFail") + ex.Message;
+        }
+    }
+
+    private void BtnDetailBack_Click(object sender, RoutedEventArgs e)
+    {
+        _detailHit = null;
+        PnlDetail.Visibility = Visibility.Collapsed;
+    }
+
+    private void BtnDetailOpenWeb_Click(object sender, RoutedEventArgs e)
+    {
+        if (_detailUrl.Length == 0) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_detailUrl) { UseShellExecute = true }); }
+        catch (Exception ex) { Log("打开网页失败: " + ex.Message); }
     }
 }

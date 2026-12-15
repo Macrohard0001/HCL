@@ -6,19 +6,16 @@
     <!-- v0.15.0 数据包下载（PCL 同款独立页）：Modrinth datapack 分类，默认显示推荐内容；
          主容器不滚动 —— 结果列表撑满剩余空间，仅列表内滚；
          加载指示器页面居中；底部不放常驻提示（翻页条 + 短暂状态文本）。 -->
-    <Grid Margin="32,16,32,16">
+    <!-- 顶部不再放页内副标题（侧栏已标明页面），内容上移、顶部间距收紧到 0 -->
+    <Grid Margin="32,0,32,16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Style="{StaticResource HmPageSubtitle}"
-                   Text="{DynamicResource S.Dp.Subtitle}" Margin="0,0,0,10" />
-
         <!-- 工具条：目标版本 + 搜索 + 打开目录 -->
-        <Border Grid.Row="1" Style="{DynamicResource HmCard}" Margin="0,0,0,10">
+        <Border Grid.Row="0" Style="{DynamicResource HmCard}" Margin="0,0,0,10">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -43,13 +40,14 @@
         </Border>
 
         <!-- 结果列表 -->
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <ListBox Grid.Row="0" x:Name="LstResults" Style="{DynamicResource HmListBox}"
-                     VirtualizingPanel.VirtualizationMode="Recycling">
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     PreviewMouseLeftButtonUp="LstResults_PreviewMouseUp">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <Grid Margin="12,9">
@@ -117,6 +115,47 @@
                     <TextBlock x:Name="TxtSearching" Margin="0,12,0,0" HorizontalAlignment="Center" FontSize="13"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
+            </Border>
+
+            <!-- 详情页（PCL 式：单击结果行进入，返回按钮回列表） -->
+            <Border Grid.RowSpan="2" x:Name="PnlDetail" Visibility="Collapsed"
+                    Background="{DynamicResource ApplicationBackgroundBrush}" CornerRadius="{DynamicResource HmCornerRadius8}">
+                <ScrollViewer Style="{StaticResource HmScrollViewer}">
+                    <StackPanel Margin="4,2,4,8">
+                        <Grid Margin="0,0,0,10">
+                            <ui:Button x:Name="BtnDetailBack" Content="{DynamicResource S.Mod.DetailBack}"
+                                       Icon="{ui:SymbolIcon ArrowLeft24}" MinHeight="30"
+                                       HorizontalAlignment="Left" Click="BtnDetailBack_Click" />
+                            <ui:Button Content="{DynamicResource S.Mod.DetailOpenWeb}"
+                                       Icon="{ui:SymbolIcon Link24}" MinHeight="30"
+                                       HorizontalAlignment="Right" Click="BtnDetailOpenWeb_Click" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Border Width="64" Height="64" CornerRadius="{DynamicResource HmCornerRadius10}"
+                                    Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                                <Grid>
+                                    <Image x:Name="ImgDetailIcon" Stretch="UniformToFill" Visibility="Collapsed" />
+                                    <ui:SymbolIcon x:Name="IcoDetailFallback" Symbol="PuzzlePiece24" FontSize="26"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                </Grid>
+                            </Border>
+                            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtDetailTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="TxtDetailAuthor" FontSize="12" Margin="0,3,0,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="TxtDetailBadges" FontSize="11.5" Margin="0,3,0,0"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <Border CornerRadius="{DynamicResource HmCornerRadius8}" Padding="14,10"
+                                Background="{DynamicResource ControlFillColorDefaultBrush}">
+                            <TextBlock x:Name="TxtDetailBody" FontSize="12.5" TextWrapping="Wrap" LineHeight="20"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
             </Border>
 
             <!-- PCL 式翻页条 + 短暂状态文本（空闲不占版面） -->

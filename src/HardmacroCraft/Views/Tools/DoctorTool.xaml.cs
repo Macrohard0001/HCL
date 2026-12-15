@@ -21,7 +21,7 @@ public partial class DoctorTool : UserControl
             TxtDoctorStatus.Text = "正在收集环境信息…";
             var path = await DoctorService.WriteReportAsync();
             TxtDoctorStatus.Text = "✓ 报告已生成：" + path;
-            HorizonService.RevealInExplorer(path);
+            ToolHostWindow.RevealInExplorer(path);
         }
         catch (Exception ex) { TxtDoctorStatus.Text = "诊断失败：" + ex.Message; }
         finally { BtnDoctor.IsEnabled = true; }
