@@ -4225,7 +4225,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号 ≥ 0.16.13（当前 0.20.0）", csproj43.Contains("<Version>0.20.0</Version>"));
+    Check("版本号 ≥ 0.16.13（当前 0.20.1）", csproj43.Contains("<Version>0.20.1</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4541,7 +4541,7 @@ try
 {
     // ① 版本号
     var csproj51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.20.0", csproj51.Contains("<Version>0.20.0</Version>"));
+    Check("版本号升至 0.20.1", csproj51.Contains("<Version>0.20.1</Version>"));
 
     // ② AppSettings.Material 默认 mica + 往返
     Check("51.2 Material 默认 mica", AppSettings.Instance.Material == "mica");
@@ -4739,6 +4739,42 @@ static int ModsPage_Compare(string a, string b)
     }
     return string.CompareOrdinal(b, a);
 }
+
+// ==================== 第 54 节 v0.20.1：网页探索器真实浏览器闭环（真机渲染修复） ====================
+try
+{
+    var web = FindUp(Path.Combine("src", "HardmacroCraft", "Assets", "Web"));
+    var app = File.ReadAllText(Path.Combine(web, "explorer-app.js"));
+    var css = File.ReadAllText(Path.Combine(web, "explorer.css"));
+
+    // ① 致命回归：pageshow 无条件 reload 导致页面无限自我重载、wasm fetch 被打断
+    Check("v0.20.1：pageshow 仅在 bfcache 恢复时 reload（不再无限重载打断 wasm）",
+        app.Contains("window.addEventListener(\"pageshow\", (e) => { if (e.persisted) location.reload(); })")
+        && !app.Contains("window.addEventListener(\"pageshow\", () => location.reload())"));
+
+    // ② 致命回归：新 tile 未标记底图重绘 → 地图永远只有中心一块
+    Check("v0.20.1：tile 生成后置 render.mapDirty（地图逐块铺满，不再只有中心一块）",
+        app.Contains("render.mapDirty = true;\n      did = true;"));
+
+    // ③ 首次布局尺寸未定 → 视口变化时重排 tile
+    Check("v0.20.1：视口尺寸变化触发 planTiles 重排（首次布局延迟自愈）",
+        app.Contains("_lastVpW") && app.Contains("if (changed && state.world && M && typeof planTiles === \"function\") planTiles();"));
+
+    // ④ 引擎未就绪不得生成 tile（否则 M._malloc NPE）
+    Check("v0.20.1：tileGenTick 守护 M 为空（引擎未就绪不生成）",
+        app.Contains("if (!M || !state.world || genTickBusy) return false;"));
+
+    // ⑤ Y 轨刻度改到轨道左侧，窄窗口不再被右缘裁掉
+    Check("v0.20.1：Y 高度轨刻度左置（rail-tick right:100%）",
+        css.Contains(".rail-tick { position: absolute; right: 100%;") && css.Contains(".rail-cap { position: absolute; right: 100%;"));
+
+    // ⑥ 生成预算贴合 60fps 帧预算
+    Check("v0.20.1：单帧生成预算 16ms", app.Contains("const GEN_TICK_MS = 16;"));
+
+    // ⑦ 调试钩子不留在生产代码（避免每次调用触发真实生成）
+    Check("v0.20.1：无遗留调试钩子 __weDebug", !app.Contains("__weDebug"));
+}
+catch (Exception ex) { Check("第 54 节 v0.20.1（网页探索器真机渲染修复）", false, ex.Message); }
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");

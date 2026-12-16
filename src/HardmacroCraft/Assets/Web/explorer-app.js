@@ -189,7 +189,7 @@ const TILE_CELLS = 64;            // biome cells per tile edge (chunked renderin
 const TILE_LRU_MAX = 420;
 const ENUM_REGION_CAP = 24000;    // max region queries per type per window
 const ENUM_TICK_MS = 9;
-const GEN_TICK_MS = 8;
+const GEN_TICK_MS = 16;           // v0.20.1：单帧生成预算 8→16ms（贴合 60fps 帧预算，首屏更快铺满）
 const ICON_BUDGET = 500, DOT_BUDGET = 4000;
 
 /* ============================================================================
@@ -647,7 +647,7 @@ function viewportTileRange() {
 }
 let genTickBusy = false;
 function tileGenTick() {
-  if (!state.world || genTickBusy) return false;
+  if (!M || !state.world || genTickBusy) return false;
   genTickBusy = true;
   const t0 = performance.now();
   let did = false;
@@ -669,6 +669,11 @@ function tileGenTick() {
         const first = tiles.keys().next().value;
         tiles.delete(first);
       }
+      // v0.20.1 修复：新 tile 就绪必须标记底图重绘 —— 旧代码只置 ovDirty，
+      // 而 drawMap 仅在 mapDirty 时执行，于是首帧之后陆续生成的 tile 永远不显示：
+      // 表现为地图只有正中一块、其余全黑并卡在 "Preparing the map…"，
+      // 直到用户改变窗口尺寸（触发 onViewChanged 置 mapDirty）才突然正常。
+      render.mapDirty = true;
       did = true;
     }
   } finally { genTickBusy = false; }
@@ -793,6 +798,7 @@ function viewportRect() {
   const vp = $("mapViewport");
   return { w: vp.clientWidth, h: vp.clientHeight };
 }
+let _lastVpW = 0, _lastVpH = 0;
 function resizeCanvases() {
   const vp = viewportRect();
   render.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -805,6 +811,13 @@ function resizeCanvases() {
   }
   state.minZoom = Math.min(12, Math.max(vp.w, vp.h) / 105000);
   state.view.zoom = clampZoom(state.view.zoom);
+  // v0.20.1 修复：首次布局时 mapViewport 可能还没有真实尺寸（CSS grid 尚未完成布局），
+  // 此时 planTiles() 只按 1 个 tile 规划，之后没有任何重排时机 —— 表现为
+  // 地图只有正中一小块彩色、其余全黑并永远停在 "Preparing the map…"
+  // （必须手动改变窗口大小才恢复）。视口尺寸一旦变化就重排一次即可自愈。
+  const changed = vp.w !== _lastVpW || vp.h !== _lastVpH;
+  _lastVpW = vp.w; _lastVpH = vp.h;
+  if (changed && state.world && M && typeof planTiles === "function") planTiles();
 }
 function blockToScreen(x, z) {
   const vp = viewportRect();
@@ -1426,7 +1439,12 @@ function initInteractions() {
     onViewChanged(true);
   });
   window.addEventListener("popstate", () => location.reload());
-  window.addEventListener("pageshow", () => location.reload());
+  // v0.20.1 修复：pageshow 在**每次** load 都会触发（并非只在 bfcache 恢复时），
+  // 旧代码无条件 location.reload() 导致页面一打开就无限自我重载，in-flight 的
+  // wasm fetch 被反复打断（控制台 "TypeError: Failed to fetch"），引擎永远停在
+  // "Initializing cubiomes engine…" —— 这是"网页版一直不可用"的真正根因。
+  // 仅在真正从 bfcache 恢复（persisted）时才重载以刷新 URL 状态。
+  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 }
 
 let inertiaRaf = 0;
@@ -1941,6 +1959,10 @@ function loadWorld(seedBig, version, dimension, y, note) {
   updatePinsBadge();
   planTiles();
   planStructures();
+  invalidate();
+  // v0.20.1：世界加载后用当前真实视口尺寸复核一次（首次布局延迟时兜底重排）
+  resizeCanvases();
+  planTiles();
   invalidate();
   persistNow();
   if (note) toast(note);

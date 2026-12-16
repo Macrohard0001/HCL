@@ -252,8 +252,7 @@ input[type="number"] { appearance: textfield; }
   position: absolute; z-index: 15; right: 12px; top: 56px; bottom: 64px;
   width: 42px; display: flex; flex-direction: column; align-items: center;
   transition: transform .18s ease, opacity .18s ease;
-}
-#heightRail.collapsed .rail-track, #heightRail.collapsed .rail-ticks, #heightRail.collapsed .rail-cap { opacity: 0; pointer-events: none; }
+}#heightRail.collapsed .rail-track, #heightRail.collapsed .rail-ticks, #heightRail.collapsed .rail-cap { opacity: 0; pointer-events: none; }
 #heightRail.collapsed { transform: translateX(34px); }
 #railCollapse {
   width: 24px; height: 24px; border-radius: 6px; color: var(--muted);
@@ -274,9 +273,11 @@ input[type="number"] { appearance: textfield; }
 }
 .rail-handle:active { cursor: grabbing; }
 .rail-ticks { position: absolute; inset: 0; pointer-events: none; }
-.rail-tick { position: absolute; left: 100%; margin-left: 6px; font-size: 10px; color: var(--muted); white-space: nowrap; transform: translateY(-50%); }
-.rail-tick::before { content: ""; position: absolute; left: -6px; top: 50%; width: 4px; height: 1px; background: var(--muted); }
-.rail-cap { position: absolute; left: 100%; margin-left: 6px; font-size: 10px; color: var(--muted); transform: translateY(-50%); }
+/* v0.20.1：刻度改到轨道**左侧** —— 原先 left:100% 把文字推到视口右缘之外，
+   窄窗口下 "-320 / +320 / Surface" 直接被裁掉（用户截图实证） */
+.rail-tick { position: absolute; right: 100%; margin-right: 6px; font-size: 10px; color: var(--muted); white-space: nowrap; transform: translateY(-50%); text-align: right; }
+.rail-tick::before { content: ""; position: absolute; right: -6px; top: 50%; width: 4px; height: 1px; background: var(--muted); }
+.rail-cap { position: absolute; right: 100%; margin-right: 6px; font-size: 10px; color: var(--muted); transform: translateY(-50%); white-space: nowrap; text-align: right; }
 #heightInputPop {
   position: absolute; right: 44px; top: 34px; z-index: 20;
   background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
