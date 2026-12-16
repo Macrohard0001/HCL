@@ -130,6 +130,8 @@ try {
     </div>
 
     <div class="map-controls">
+      <!-- v0.20.3：3D 立体地形预览（自研 WebGL 渲染） -->
+      <button type="button" id="toggle3d" class="btn icon-only" aria-label="3D terrain preview" title="3D 地形预览 (3D)"><span class="d3-badge">3D</span></button>
       <button type="button" id="savePicture" class="btn icon-only" aria-label="Save picture" title="Save picture"><svg class="icon"><use href="#icon-camera"></use></svg></button>
       <button type="button" id="zoomIn" class="btn icon-only" aria-label="Zoom in"><svg class="icon"><use href="#icon-plus"></use></svg></button>
       <button type="button" id="zoomOut" class="btn icon-only" aria-label="Zoom out"><svg class="icon"><use href="#icon-minus"></use></svg></button>
@@ -331,8 +333,20 @@ window.addEventListener("error", function (e) {
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%231c1d1f'/%3E%3Crect x='3' y='3' width='10' height='10' fill='%234a9e4a'/%3E%3C/svg%3E">
 
+<!-- v0.20.3：3D 立体地形预览覆盖层（WebGL 自研渲染，不依赖第三方库） -->
+<div id="view3dOverlay" hidden>
+  <canvas id="gl3dCanvas"></canvas>
+  <div class="view3d-bar">
+    <span class="view3d-title">3D 地形预览</span>
+    <span id="view3dSeed" class="mono"></span>
+    <span id="view3dHint">拖拽旋转 / 滚轮缩放 / 右键平移 / R 重置</span>
+    <button type="button" id="view3dClose" class="btn small">关闭</button>
+  </div>
+</div>
+
 <script src="explorer.js"></script>
 <script src="explorer-app.js"></script>
+<script src="explorer-3d.js"></script>
 <script>
 // 脚本文件本身加载失败（4xx/断网）时：<script> 的错误不冒泡到 window.onerror，需主动探测
 (function () {

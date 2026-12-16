@@ -2,6 +2,19 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
+## v0.20.3
+
+**3D 立体地形预览（网页探索器，自研 WebGL 渲染）**
+
+参考站点的「3D 地形」此前完全没有。本版补齐：
+
+- **原生层**：`hm_glue.c` 新增 `hm_height_grid`（cubiomes `mapApproxHeight` 薄封装，水平 1:4），导出进 `Cubiomes.dll` / `libCubiomes.so`；C# 侧 `CubiomesEngine.HeightGrid(x, z, w, h)` 返回地表高度 + 逐格群系。
+- **渲染层**：新增 `explorer-3d.js`，纯 WebGL 自研（不依赖 three.js 等库）——160×160 高度网格 → 顶点色（群系配色 + 高度明暗）→ 透视投影 → 单次 draw call；左键拖拽旋转、滚轮缩放、右键平移、`R` 重置、`Esc` 关闭。
+- **数据链路**：网页在启动器（WebView2）内运行时，C# 采样后 base64 注入（`window.__hm3dLoad`）；网页侧也保留本地 wasm 采样路径（待 wasm 更新后自动启用）。浏览器直接打开时 3D 按钮会提示需启动器提供数据。
+- **入口**：地图右下控制列新增「3D」按钮，全屏覆盖层 + 底部信息栏（种子/版本/网格规模/操作提示）。
+
+验证：无头 Chromium（swiftshader WebGL）注入合成高度数据后截图确认立体地形、群系配色、光照与交互均正常；原生高度接口用 ctypes 与单元测试双重验证（964 通过 / 0 失败）。
+
 ## v0.20.2
 
 **网页探索器体验还原（对照参考站点逐项补齐视觉差异）**

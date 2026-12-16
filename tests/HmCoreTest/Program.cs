@@ -4225,7 +4225,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号 ≥ 0.16.13（当前 0.20.2）", csproj43.Contains("<Version>0.20.2</Version>"));
+    Check("版本号 ≥ 0.16.13（当前 0.20.3）", csproj43.Contains("<Version>0.20.3</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4541,7 +4541,7 @@ try
 {
     // ① 版本号
     var csproj51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.20.2", csproj51.Contains("<Version>0.20.2</Version>"));
+    Check("版本号升至 0.20.3", csproj51.Contains("<Version>0.20.3</Version>"));
 
     // ② AppSettings.Material 默认 mica + 往返
     Check("51.2 Material 默认 mica", AppSettings.Instance.Material == "mica");
@@ -4799,6 +4799,49 @@ try
         && css55.Contains("#loadedWorldSummary { display: none; }"));
 }
 catch (Exception ex) { Check("第 55 节 v0.20.2（网页探索器体验还原）", false, ex.Message); }
+
+// ==================== 第 56 节 v0.20.3：3D 地形预览（高度采样 + WebGL 渲染链路） ====================
+try
+{
+    // ① 原生库：mapApproxHeight 封装（真实调用，Linux 侧用 libCubiomes.so）
+    using (var eng = CubiomesEngine.Create("1.21", 12345))
+    {
+        var (ys, ids) = eng.HeightGrid(0, 0, 24, 24);
+        Check("v0.20.3：HeightGrid 返回 24×24 高度/群系", ys.Length == 576 && ids.Length == 576);
+        Check("v0.20.3：地表高度落在合理区间（0–320 方块）",
+            ys.All(v => v >= 0 && v <= 320), $"min={ys.Min():0.0} max={ys.Max():0.0}");
+        Check("v0.20.3：群系 id 有效（非全 0）", ids.Any(i => i > 0));
+        // 更大范围（覆盖 384 方块）应包含起伏 —— 小区域可能整片是海平面
+        var (ys2, _) = eng.HeightGrid(-48, -48, 96, 96);
+        Check("v0.20.3：大范围高度起伏非恒定（不是平面）", ys2.Max() - ys2.Min() > 1.0,
+            $"min={ys2.Min():0.0} max={ys2.Max():0.0}");
+    }
+
+    // ② 前端渲染模块
+    var web56 = FindUp(Path.Combine("src", "HardmacroCraft", "Assets", "Web"));
+    var d3 = File.ReadAllText(Path.Combine(web56, "explorer-3d.js"));
+    var html56 = File.ReadAllText(Path.Combine(web56, "Explorer.html"));
+    var css56 = File.ReadAllText(Path.Combine(web56, "explorer.css"));
+    Check("v0.20.3：3D 模块（WebGL 透视 + 轨道相机 + 高度网格 + 群系配色）",
+        d3.Contains("mat4.perspective") && d3.Contains("mat4.lookAt") && d3.Contains("buildMesh")
+        && d3.Contains("biomeRgb"));
+    Check("v0.20.3：WebGL1 索引用 Uint16（32 位索引需扩展，已避免）",
+        d3.Contains("new Uint16Array((n - 1) * (n - 1) * 6)") && d3.Contains("gl.UNSIGNED_SHORT"));
+    Check("v0.20.3：宿主注入入口 __hm3dLoad（base64 高度+群系）", d3.Contains("window.__hm3dLoad = function"));
+    Check("v0.20.3：3D 覆盖层 DOM + 按钮 + 样式",
+        html56.Contains("id=\"view3dOverlay\"") && html56.Contains("id=\"toggle3d\"")
+        && html56.Contains("explorer-3d.js") && css56.Contains("#view3dOverlay"));
+
+    // ③ C# 注入链路
+    var sm56 = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SeedMapTool.xaml.cs")));
+    Check("v0.20.3：C# 采样后注入网页（HeightGrid → base64 → __hm3dLoad）",
+        sm56.Contains("Inject3dTerrainAsync") && sm56.Contains("__hm3dLoad")
+        && sm56.Contains("engine.HeightGrid(") && sm56.Contains("hm3d-request"));
+    var glue56 = File.ReadAllText(FindUp(Path.Combine("native", "hm_glue.c")));
+    Check("v0.20.3：原生胶水层 hm_height_grid（mapApproxHeight 薄封装）",
+        glue56.Contains("hm_height_grid") && glue56.Contains("mapApproxHeight"));
+}
+catch (Exception ex) { Check("第 56 节 v0.20.3（3D 地形预览）", false, ex.Message); }
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");

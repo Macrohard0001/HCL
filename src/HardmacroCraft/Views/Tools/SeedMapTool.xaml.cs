@@ -662,6 +662,13 @@ public partial class SeedMapTool : UserControl
                 WvExplorer.CoreWebView2.SetVirtualHostNameToFolderMapping(
                     "hcl.web", Path.Combine(AppContext.BaseDirectory, "Assets", "Web"),
                     Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
+                // v0.20.3：3D 地形预览 —— 网页侧无高度采样接口（wasm 未含），
+                // 由启动器用本机 cubiomes DLL 采样后注入（网页直接打开时无 3D）。
+                WvExplorer.CoreWebView2.WebMessageReceived += (_, ev) =>
+                {
+                    if (ev.TryGetWebMessageAsString() == "hm3d-request") _ = Inject3dTerrainAsync();
+                };
+                WvExplorer.CoreWebView2.NavigationCompleted += (_, _) => _ = Inject3dTerrainAsync();
             }
             var q = $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
             WvExplorer.CoreWebView2.Navigate("https://hcl.web/" + q);
@@ -733,6 +740,43 @@ public partial class SeedMapTool : UserControl
                     (string?)TryFindResource("S.Tool.WebNoRuntime") ?? "WebView2 运行时不可用：{0}", ex.Message);
             }
             return false;
+        }
+    }
+
+    /// <summary>
+    /// v0.20.3：为网页探索器的 3D 地形预览采样高度图并注入页面。
+    /// 采样 N×N 格（mapApproxHeight 水平 1:4，即覆盖 N*4 方块），
+    /// 高度量化为 (h-40)/2 单字节、群系 id 取低 8 位，base64 后调用 __hm3dLoad。
+    /// </summary>
+    private async Task Inject3dTerrainAsync()
+    {
+        if (WvExplorer.CoreWebView2 is null) return;
+        try
+        {
+            const int N = 160;
+            var seed = _seed;
+            var dim = _dim;
+            var version = SelectedVersion();
+            var payload = await Task.Run(() =>
+            {
+                using var engine = CubiomesEngine.Create(version, seed, dim: dim);
+                if (engine is null) return (string?)null;
+                var (ys, ids) = engine.HeightGrid(-N / 2, -N / 2, N, N);
+                var bytes = new byte[N * N * 2];
+                for (var i = 0; i < N * N; i++)
+                {
+                    bytes[i * 2] = (byte)Math.Clamp((int)((ys[i] - 40) / 2), 0, 255);
+                    bytes[i * 2 + 1] = (byte)(ids[i] & 0xFF);
+                }
+                return Convert.ToBase64String(bytes);
+            });
+            if (payload is null) return;
+            await WvExplorer.CoreWebView2.ExecuteScriptAsync(
+                $"window.__hm3dLoad && window.__hm3dLoad('{payload}', {N}, {N * 4})");
+        }
+        catch (Exception ex)
+        {
+            Services.BootLogger.Error("3D 地形注入失败: " + Services.BootLogger.Format(ex));
         }
     }
 

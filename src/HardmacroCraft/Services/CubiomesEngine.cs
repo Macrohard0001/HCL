@@ -27,6 +27,7 @@ public sealed class CubiomesEngine : IDisposable
     [DllImport(Lib)] private static extern int hm_structure_v(IntPtr gen, int type, int regX, int regZ, out int outX, out int outZ);
     [DllImport(Lib)] private static extern void hm_spawn(IntPtr gen, out int outX, out int outZ);
     [DllImport(Lib)] private static extern int hm_mc_from_string(string ver);
+    [DllImport(Lib)] private static extern int hm_height_grid(IntPtr gen, int x, int z, int w, int h, float[] outY, int[] outIds);
 
     private readonly IntPtr _gen;
 
@@ -66,6 +67,20 @@ public sealed class CubiomesEngine : IDisposable
 
     /// <summary>方块坐标单点查询（scale=1）。</summary>
     public int BiomeAt(int x, int y, int z) => hm_biome_at(_gen, x, y, z);
+
+    /// <summary>
+    /// v0.20.3：3D 地形预览用的近似地表高度图。水平缩放固定 1:4
+    ///（x/z 为「4 方块一格」的格坐标），返回每格地表高度（方块）与该格群系 id。
+    /// 供网页探索器的立体地形视图（WebGL）使用。
+    /// </summary>
+    public (float[] Height, int[] Biomes) HeightGrid(int x, int z, int w, int h)
+    {
+        var ys = new float[w * h];
+        var ids = new int[w * h];
+        var ret = hm_height_grid(_gen, x, z, w, h, ys, ids);
+        if (ret != 0) throw new InvalidOperationException("cubiomes mapApproxHeight 失败：" + ret);
+        return (ys, ids);
+    }
 
     /// <summary>
     /// 在区域坐标 [regMin, regMax] 内枚举某结构的生成位置（含生物群系可行性过滤，

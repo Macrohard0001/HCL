@@ -91,3 +91,13 @@ HM_EXPORT const char *hm_biome_name(int mc, int id)
 {
     return biome2str(mc, id);
 }
+
+// 3D 地形高度图（v0.20.3）：mapApproxHeight 的薄封装。
+// 注意水平缩放固定 1:4（x/z/w/h 均为「4 方块一格」的格坐标），
+// 输出 outY 为相对高度（1.18+ 为归一化深度值，前端做归一化映射即可），
+// outIds 可为 NULL，非空时输出该格群系 id。返回 0 成功、1 不支持/失败。
+HM_EXPORT int hm_height_grid(void *g, int x, int z, int w, int h, float *outY, int *outIds)
+{
+    if (!g || !outY || w <= 0 || h <= 0) return 1;
+    return mapApproxHeight(outY, outIds, (const Generator *)g, NULL, x, z, w, h) == 0 ? 0 : 1;
+}

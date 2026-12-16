@@ -2791,6 +2791,8 @@ else boot();
 window.__we = {
   decodeShareToken, encodeShareToken, state, VERSIONS, LATEST_VERSION, STRUCTURES,
   loadWorld, parseSeedText,
+  // v0.20.3：供 3D 地形预览模块复用引擎与配色
+  getEngine: () => M, biomeRgb, biomeName,
 };
 
 })();
