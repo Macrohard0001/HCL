@@ -4225,7 +4225,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号 ≥ 0.16.13（当前 0.20.1）", csproj43.Contains("<Version>0.20.1</Version>"));
+    Check("版本号 ≥ 0.16.13（当前 0.20.2）", csproj43.Contains("<Version>0.20.2</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4541,7 +4541,7 @@ try
 {
     // ① 版本号
     var csproj51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.20.1", csproj51.Contains("<Version>0.20.1</Version>"));
+    Check("版本号升至 0.20.2", csproj51.Contains("<Version>0.20.2</Version>"));
 
     // ② AppSettings.Material 默认 mica + 往返
     Check("51.2 Material 默认 mica", AppSettings.Instance.Material == "mica");
@@ -4775,6 +4775,30 @@ try
     Check("v0.20.1：无遗留调试钩子 __weDebug", !app.Contains("__weDebug"));
 }
 catch (Exception ex) { Check("第 54 节 v0.20.1（网页探索器真机渲染修复）", false, ex.Message); }
+
+// ==================== 第 55 节 v0.20.2：网页探索器体验还原（地图群系标签 / 结构象形图标 / 窄屏顶部栏） ====================
+try
+{
+    var web55 = FindUp(Path.Combine("src", "HardmacroCraft", "Assets", "Web"));
+    var app55 = File.ReadAllText(Path.Combine(web55, "explorer-app.js"));
+    var css55 = File.ReadAllText(Path.Combine(web55, "explorer.css"));
+    var html55 = File.ReadAllText(Path.Combine(web55, "Explorer.html"));
+
+    Check("v0.20.2：群系名常驻地图标签（阈值放宽到 cellPx≥1.6）",
+        app55.Contains("if (cellPx < 1.6) return;") && app55.Contains("const stepPx = 96;"));
+    Check("v0.20.2：群系标签深字浅描边（浅色群系可读）",
+        app55.Contains("rgba(246,250,252,.72)") && app55.Contains("rgba(18,24,30,.92)"));
+    Check("v0.20.2：结构标记＝彩色圆角底 + 白色象形符号（村庄/神殿/塔/船/门/城/出生点）",
+        app55.Contains("ctx.roundRect(x, z, size, size, 4)")
+        && app55.Contains("\"house\"") && app55.Contains("\"temple\"") && app55.Contains("\"tower\"")
+        && app55.Contains("\"boat\"") && app55.Contains("\"portal\"") && app55.Contains("\"city\""));
+    Check("v0.20.2：顶部品牌字与大写样式（brand-text 独立 span 便于窄屏隐藏）",
+        html55.Contains("<span class=\"brand-text\">") && css55.Contains("text-transform: uppercase"));
+    Check("v0.20.2：窄屏断点（1220 / 980）避免 Load 与 Share 重叠",
+        css55.Contains("@media (max-width: 1220px)") && css55.Contains("@media (max-width: 980px)")
+        && css55.Contains("#loadedWorldSummary { display: none; }"));
+}
+catch (Exception ex) { Check("第 55 节 v0.20.2（网页探索器体验还原）", false, ex.Message); }
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");

@@ -112,8 +112,20 @@ input[type="number"] { appearance: textfield; }
   background: var(--panel); border-bottom: 1px solid var(--border-soft);
   flex: none; z-index: 30;
 }
-.identity { font-weight: 650; font-size: 15px; letter-spacing: .2px; white-space: nowrap; display: flex; align-items: center; gap: 9px; }
-.identity svg.icon { width: 21px; height: 21px; color: var(--accent); }
+.identity { font-weight: 800; font-size: 16px; letter-spacing: 1.4px; text-transform: uppercase; white-space: nowrap; display: flex; align-items: center; gap: 9px; }
+.identity svg.icon { width: 23px; height: 23px; color: var(--accent); filter: drop-shadow(0 0 6px rgba(90,170,255,.35)); }
+/* v0.20.2：窄窗口下顶部栏不再挤压（此前 Load / Share 互相重叠裁切） */
+@media (max-width: 1220px) {
+  .identity { font-size: 13px; letter-spacing: .6px; }
+  #loadedWorldSummary { display: none; }
+  #worldBar { gap: 8px; }
+}
+@media (max-width: 980px) {
+  .identity { font-size: 12px; letter-spacing: .3px; }
+  .identity .brand-text { display: none; }
+  #worldForm label.seed-label { display: none; }
+  #seedInput { max-width: 150px; }
+}
 
 #worldBar { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
 #loadedWorldSummary { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }

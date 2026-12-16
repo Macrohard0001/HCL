@@ -901,10 +901,12 @@ function drawBorderSegments(ctx, vp) {
 function drawLabels(ctx, vp, r, tb) {
   if (!state.display.labels) return;
   const b = bpp();
-  if (b > 2) return;
+  if (b > 2.2) return;
   const cellPx = tileScale * state.view.zoom;
-  if (cellPx < 6) return;
-  ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+  // v0.20.2：原阈值 cellPx<6 会让默认视口（cellPx=2）下群系名完全不显示 ——
+  // 参考站点的地图上是常驻群系名文字的，这里放宽到 1.6 并按屏幕像素定距。
+  if (cellPx < 1.6) return;
+  ctx.font = "600 11.5px 'Segoe UI', system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
@@ -915,8 +917,8 @@ function drawLabels(ctx, vp, r, tb) {
   };
   const leftX = state.view.x - vp.w / 2 / state.view.zoom;
   const topZ = state.view.z - vp.h / 2 / state.view.zoom;
-  const stepPx = 24;
-  const half = Math.max(1, Math.round((stepPx / 2) / cellPx));
+  const stepPx = 96;                        // 与参考站点相近的标签密度
+  const half = Math.max(1, Math.round((stepPx / 2) / cellPx * 0.55));
   for (let sy = stepPx / 2; sy < vp.h; sy += stepPx) {
     for (let sx = stepPx / 2; sx < vp.w; sx += stepPx) {
       const wx = leftX + sx / state.view.zoom;
@@ -927,10 +929,11 @@ function drawLabels(ctx, vp, r, tb) {
       const n1 = idsOf(cx + half, cz), n2 = idsOf(cx - half, cz), n3 = idsOf(cx, cz + half), n4 = idsOf(cx, cz - half);
       if (n1 === a && n2 === a && n3 === a && n4 === a) {
         const name = biomeName(a);
-        ctx.strokeStyle = "rgba(8,12,16,.75)";
-        ctx.lineWidth = 2.6;
+        // v0.20.2：深色字 + 浅色描边（浅色群系上也可读），贴近参考站点的地图标签观感
+        ctx.strokeStyle = "rgba(246,250,252,.72)";
+        ctx.lineWidth = 3;
         ctx.strokeText(name, sx, sy);
-        ctx.fillStyle = "rgba(240,244,248,.92)";
+        ctx.fillStyle = "rgba(18,24,30,.92)";
         ctx.fillText(name, sx, sy);
       }
     }
@@ -1119,28 +1122,77 @@ function drawStructures(ctx, vp) {
 }
 
 function drawStructIcon(ctx, px, pz, s) {
-  const size = 12;
+  const size = 16;
   const x = px - size / 2, z = pz - size / 2;
-  ctx.fillStyle = "#11161b";
-  ctx.fillRect(x - 1.5, z - 1.5, size + 3, size + 3);
+  const k = String(s.key || "");
+  // v0.20.2：彩色圆角底 + 白色象形符号（此前深色底把结构色压暗，远处看只是黑块）
+  ctx.fillStyle = "rgba(10,14,18,.55)";
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x - 2, z - 2, size + 4, size + 4, 5); else ctx.rect(x - 2, z - 2, size + 4, size + 4);
+  ctx.fill();
   ctx.fillStyle = s.color;
-  ctx.fillRect(x, z, size, size);
-  ctx.fillStyle = "rgba(255,255,255,.55)";
-  ctx.fillRect(x, z, size, 2.5);
-  if (s.key === "world_spawn") {
-    ctx.strokeStyle = "#0b0f12";
-    ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, z, size, size, 4); else ctx.rect(x, z, size, size);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.95)";
+  const cx = px, cz = pz;
+  const shape = k.indexOf("village") >= 0 ? "house"
+    : k.indexOf("monument") >= 0 ? "temple"
+    : (k.indexOf("fortress") >= 0 || k.indexOf("stronghold") >= 0 || k.indexOf("bastion") >= 0) ? "tower"
+    : k.indexOf("mansion") >= 0 ? "mansion"
+    : k.indexOf("shipwreck") >= 0 ? "boat"
+    : (k.indexOf("portal") >= 0) ? "portal"
+    : (k.indexOf("city") >= 0) ? "city"
+    : (k.indexOf("temple") >= 0 || k.indexOf("pyramid") >= 0) ? "pyramid"
+    : k === "world_spawn" ? "spawn" : "dot";
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = "rgba(255,255,255,.75)";
+  if (shape === "house" || shape === "mansion") {
+    const w = shape === "mansion" ? 11 : 8, h = shape === "mansion" ? 6 : 5;
+    ctx.fillRect(cx - w / 2, cz - 1, w, h);
     ctx.beginPath();
-    ctx.moveTo(px - 4.5, pz - 4.5); ctx.lineTo(px + 4.5, pz + 4.5);
-    ctx.moveTo(px + 4.5, pz - 4.5); ctx.lineTo(px - 4.5, pz + 4.5);
-    ctx.stroke();
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1.1;
+    ctx.moveTo(cx - w / 2 - 1.5, cz - 1); ctx.lineTo(cx, cz - 6); ctx.lineTo(cx + w / 2 + 1.5, cz - 1);
+    ctx.closePath(); ctx.fill();
+  } else if (shape === "pyramid" || shape === "temple") {
     ctx.beginPath();
-    ctx.moveTo(px - 4.5, pz - 4.5); ctx.lineTo(px + 4.5, pz + 4.5);
-    ctx.moveTo(px + 4.5, pz - 4.5); ctx.lineTo(px - 4.5, pz + 4.5);
+    ctx.moveTo(cx, cz - 6); ctx.lineTo(cx + 6, cz + 5); ctx.lineTo(cx - 6, cz + 5);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.beginPath();
+    ctx.moveTo(cx, cz - 6); ctx.lineTo(cx, cz + 5); ctx.stroke();
+  } else if (shape === "tower") {
+    ctx.fillRect(cx - 4.5, cz - 5, 9, 10);
+    ctx.fillStyle = "rgba(10,14,18,.85)";
+    ctx.fillRect(cx - 4.5, cz - 5, 2.2, 2.2);
+    ctx.fillRect(cx + 2.3, cz - 5, 2.2, 2.2);
+  } else if (shape === "boat") {
+    ctx.beginPath();
+    ctx.moveTo(cx - 6, cz - 1); ctx.lineTo(cx + 6, cz - 1);
+    ctx.lineTo(cx + 3.5, cz + 4.5); ctx.lineTo(cx - 3.5, cz + 4.5);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.8)";
+    ctx.beginPath(); ctx.moveTo(cx, cz - 1); ctx.lineTo(cx, cz - 6); ctx.stroke();
+  } else if (shape === "portal") {
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = s.color;
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cz + 5); ctx.lineTo(cx - 4, cz - 3);
+    ctx.lineTo(cx + 4, cz - 3); ctx.lineTo(cx + 4, cz + 5);
     ctx.stroke();
+  } else if (shape === "city") {
+    ctx.fillRect(cx - 6, cz, 4, 5); ctx.fillRect(cx - 1, cz - 3, 4, 8); ctx.fillRect(cx + 4, cz + 1, 3, 4);
+  } else if (shape === "spawn") {
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cz - 4); ctx.lineTo(cx + 4, cz + 4);
+    ctx.moveTo(cx + 4, cz - 4); ctx.lineTo(cx - 4, cz + 4);
+    ctx.stroke();
+    return;
+  } else {
+    ctx.beginPath(); ctx.arc(cx, cz, 3.4, 0, Math.PI * 2); ctx.fill();
   }
+  ctx.strokeStyle = "rgba(255,255,255,.55)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(cx, cz, 2, 0, Math.PI * 2); ctx.stroke();
 }
 
 function drawPins(ctx) {
