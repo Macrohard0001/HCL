@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -636,11 +637,45 @@ public partial class SeedMapTool : UserControl
         }
     }
 
-    // ---------- v0.16.22：网页探索器（本地 HTML + cubiomes-wasm，WebView2 渲染） ----------
+    // ---------- v0.16.22：网页探索器（WebView2 渲染） ----------
+
+    /// <summary>v0.20.4：在线优先 —— 内置浏览器直接连参考站点，体验与网页完全一致；
+    /// 离线/加载失败时回退到随启动器打包的本地 Explorer.html（Assets/Web）。</summary>
+    private const string RemoteExplorerUrl = "https://wkd.gg/minecraft/world-explorer";
 
     private bool _webMode;
+    private bool _usingRemoteExplorer;
     /// <summary>v0.19.0：默认网页模式只自动尝试一次（失败后不再打扰，留在原生地图）。</summary>
     private bool _webDefaultTried;
+
+    /// <summary>当前 WebView2 是否停在内置的本地探索器页面（3D 注入只对本地页生效）。</summary>
+    private bool IsLocalExplorerPage()
+        => WvExplorer.CoreWebView2 is not null && WvExplorer.Source?.Host == "hcl.web";
+
+    /// <summary>探测参考站点是否可达（超时 4s，避免离线时卡住进入流程）。</summary>
+    private static async Task<bool> ProbeRemoteExplorerAsync()
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+            using var res = await http.GetAsync(RemoteExplorerUrl, HttpCompletionOption.ResponseHeadersRead);
+            return res.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private string LocalExplorerQuery()
+        => $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
+
+    private void NavigateLocalExplorer()
+    {
+        if (WvExplorer.CoreWebView2 is null) return;
+        _usingRemoteExplorer = false;
+        WvExplorer.CoreWebView2.Navigate("https://hcl.web/" + LocalExplorerQuery());
+    }
 
     /// <summary>
     /// v0.19.0：进入网页探索器。userInitiated=false 时（生成后自动进入）WebView2 失败
@@ -660,49 +695,82 @@ public partial class SeedMapTool : UserControl
                 await WvExplorer.EnsureCoreWebView2Async(env);
                 // 虚拟域名映射本地 Assets/Web，避免 file:// 限制（wasm/worker 加载需要）
                 WvExplorer.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                    "hcl.web", Path.Combine(AppContext.BaseDirectory, "Assets", "Web"),
+                    "hcl.web", Services.WebAssets.Root,
                     Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
                 // v0.20.3：3D 地形预览 —— 网页侧无高度采样接口（wasm 未含），
-                // 由启动器用本机 cubiomes DLL 采样后注入（网页直接打开时无 3D）。
+                // 由启动器用本机 cubiomes DLL 采样后注入（只对本地页生效）。
                 WvExplorer.CoreWebView2.WebMessageReceived += (_, ev) =>
                 {
-                    if (ev.TryGetWebMessageAsString() == "hm3d-request") _ = Inject3dTerrainAsync();
+                    if (!IsLocalExplorerPage()) return;
+                    var msg = ev.TryGetWebMessageAsString();
+                    if (string.IsNullOrEmpty(msg)) return;
+                    if (msg.StartsWith("{"))
+                    {
+                        // v0.20.4：页面请求以当前地图中心采样 3D 地形
+                        var cx = 0; var cz = 0;
+                        try
+                        {
+                            using var doc = System.Text.Json.JsonDocument.Parse(msg);
+                            if (doc.RootElement.TryGetProperty("x", out var jx) && jx.TryGetInt32(out var vx)) cx = vx;
+                            if (doc.RootElement.TryGetProperty("z", out var jz) && jz.TryGetInt32(out var vz)) cz = vz;
+                        }
+                        catch { /* 非法消息忽略 */ }
+                        _ = Inject3dTerrainAsync(cx, cz);
+                    }
+                    else if (msg == "hm3d-request")
+                    {
+                        _ = Inject3dTerrainAsync();
+                    }
                 };
-                WvExplorer.CoreWebView2.NavigationCompleted += (_, _) => _ = Inject3dTerrainAsync();
+                // v0.20.4：在线站点加载失败（断网/被拦截）→ 自动回退本地内置探索器
+                WvExplorer.CoreWebView2.NavigationCompleted += (_, e) =>
+                {
+                    if (!IsLocalExplorerPage())
+                    {
+                        if (!e.IsSuccess && _usingRemoteExplorer)
+                        {
+                            NavigateLocalExplorer();
+                            TxtStatus.Text = (string?)TryFindResource("S.Tool.WebLocalFallback")
+                                ?? "在线探索器加载失败，已切换到内置离线探索器。";
+                        }
+                        return;
+                    }
+                    _ = Inject3dTerrainAsync();
+                };
             }
-            var q = $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
-            WvExplorer.CoreWebView2.Navigate("https://hcl.web/" + q);
+            // v0.20.4：在线优先（体验 1:1）；不可达时用本地内置页
+            _usingRemoteExplorer = await ProbeRemoteExplorerAsync();
+            if (_usingRemoteExplorer)
+                WvExplorer.CoreWebView2.Navigate(RemoteExplorerUrl);
+            else
+                NavigateLocalExplorer();
             WvExplorer.Visibility = Visibility.Visible;
             SeedMapImage.Visibility = Visibility.Collapsed;
             TxtCursor.Visibility = Visibility.Collapsed;
             _webMode = true;
             BtnWebMode.Content = "🗺"; // v0.20.0：切换式按钮 —— 网页模式时图标切为地图
-            TxtStatus.Text = (string?)TryFindResource("S.Tool.WebModeOn")
-                ?? "网页探索器已开启（本地 cubiomes-wasm 渲染）。";
+            TxtStatus.Text = _usingRemoteExplorer
+                ? "已连接在线世界探索器（wkd.gg）。"
+                : (string?)TryFindResource("S.Tool.WebModeOn")
+                  ?? "离线模式：使用内置网页探索器（本地 cubiomes-wasm 渲染）。";
             return true;
         }
         catch (Exception ex)
         {
             Services.BootLogger.Error("WebView2 初始化失败: " + Services.BootLogger.Format(ex));
-            // v0.20.0：默认网页模式失败也走系统浏览器兜底（此前静默回退原生地图，
-            // 用户感知就是"网页版不可用"）；自动打开浏览器一次后仍失败才留在原生
-            var autoUrl = Services.ExplorerFallbackServer.Start(
-                Path.Combine(AppContext.BaseDirectory, "Assets", "Web"));
-            var autoQuery = $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
-            if (autoUrl is not null)
+            // v0.20.4：WebView2 缺失时优先在系统浏览器打开在线探索器（体验一致），
+            // 离线才起本地回环服务打开内置页（wasm 需要 http origin，file:// 会被拦截）。
+            if (await ProbeRemoteExplorerAsync() && TryOpenInBrowser(RemoteExplorerUrl))
             {
-                try
-                {
-                    System.Diagnostics.Process.Start(
-                        new System.Diagnostics.ProcessStartInfo(autoUrl + autoQuery) { UseShellExecute = true });
-                    TxtStatus.Text = (string?)TryFindResource("S.Tool.WebBrowserFallback")
-                        ?? "未检测到 WebView2 运行时，已在系统浏览器打开网页探索器。";
-                    return true;
-                }
-                catch (Exception launchEx)
-                {
-                    Services.BootLogger.Error("网页探索器浏览器兜底失败: " + Services.BootLogger.Format(launchEx));
-                }
+                TxtStatus.Text = "未检测到 WebView2 运行时，已在系统浏览器打开在线世界探索器。";
+                return true;
+            }
+            var url = Services.ExplorerFallbackServer.Start(Services.WebAssets.Root);
+            if (url is not null && TryOpenInBrowser(url + LocalExplorerQuery()))
+            {
+                TxtStatus.Text = (string?)TryFindResource("S.Tool.WebBrowserFallback")
+                    ?? "未检测到 WebView2 运行时，已在系统浏览器打开内置网页探索器。";
+                return true;
             }
             if (!userInitiated)
             {
@@ -711,34 +779,23 @@ public partial class SeedMapTool : UserControl
                     ?? "WebView2 运行时不可用，已回退原生地图（点 🌐 可在系统浏览器打开网页版）。";
                 return false;
             }
-            // v0.17.0：WebView2 缺失兜底 —— 内置本地回环静态服务 + 系统默认浏览器
-            // 打开网页探索器（wasm 需要 http origin，file:// 会被浏览器拦截）。
-            // 不打包 WebView2 运行时（体积 +~200MB），有运行时的机器仍走内嵌渲染。
-            var url = Services.ExplorerFallbackServer.Start(
-                Path.Combine(AppContext.BaseDirectory, "Assets", "Web"));
-            if (url is not null)
-            {
-                var q = $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
-                try
-                {
-                    System.Diagnostics.Process.Start(
-                        new System.Diagnostics.ProcessStartInfo(url + q) { UseShellExecute = true });
-                    TxtStatus.Text = (string?)TryFindResource("S.Tool.WebBrowserFallback")
-                        ?? "未检测到 WebView2 运行时，已在系统浏览器打开网页探索器。";
-                }
-                catch (Exception launchEx)
-                {
-                    TxtStatus.Text = string.Format(
-                        (string?)TryFindResource("S.Tool.WebNoRuntime") ?? "WebView2 运行时不可用：{0}",
-                        ex.Message);
-                    Services.BootLogger.Error("网页探索器浏览器兜底失败: " + Services.BootLogger.Format(launchEx));
-                }
-            }
-            else
-            {
-                TxtStatus.Text = string.Format(
-                    (string?)TryFindResource("S.Tool.WebNoRuntime") ?? "WebView2 运行时不可用：{0}", ex.Message);
-            }
+            TxtStatus.Text = string.Format(
+                (string?)TryFindResource("S.Tool.WebNoRuntime") ?? "WebView2 运行时不可用：{0}", ex.Message);
+            return false;
+        }
+    }
+
+    private static bool TryOpenInBrowser(string url)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception launchEx)
+        {
+            Services.BootLogger.Error("网页探索器浏览器兜底失败: " + Services.BootLogger.Format(launchEx));
             return false;
         }
     }
@@ -747,8 +804,9 @@ public partial class SeedMapTool : UserControl
     /// v0.20.3：为网页探索器的 3D 地形预览采样高度图并注入页面。
     /// 采样 N×N 格（mapApproxHeight 水平 1:4，即覆盖 N*4 方块），
     /// 高度量化为 (h-40)/2 单字节、群系 id 取低 8 位，base64 后调用 __hm3dLoad。
+    /// v0.20.4：按页面当前地图中心（worldX/Z）采样，3D 范围跟随视野。
     /// </summary>
-    private async Task Inject3dTerrainAsync()
+    private async Task Inject3dTerrainAsync(int worldX = 0, int worldZ = 0)
     {
         if (WvExplorer.CoreWebView2 is null) return;
         try
@@ -757,11 +815,13 @@ public partial class SeedMapTool : UserControl
             var seed = _seed;
             var dim = _dim;
             var version = SelectedVersion();
+            var cxCell = (int)Math.Round(worldX / 4.0);
+            var czCell = (int)Math.Round(worldZ / 4.0);
             var payload = await Task.Run(() =>
             {
                 using var engine = CubiomesEngine.Create(version, seed, dim: dim);
                 if (engine is null) return (string?)null;
-                var (ys, ids) = engine.HeightGrid(-N / 2, -N / 2, N, N);
+                var (ys, ids) = engine.HeightGrid(cxCell - N / 2, czCell - N / 2, N, N);
                 var bytes = new byte[N * N * 2];
                 for (var i = 0; i < N * N; i++)
                 {
@@ -772,7 +832,7 @@ public partial class SeedMapTool : UserControl
             });
             if (payload is null) return;
             await WvExplorer.CoreWebView2.ExecuteScriptAsync(
-                $"window.__hm3dLoad && window.__hm3dLoad('{payload}', {N}, {N * 4})");
+                $"window.__hm3dLoad && window.__hm3dLoad('{payload}', {N}, {N * 4}, {cxCell * 4}, {czCell * 4})");
         }
         catch (Exception ex)
         {

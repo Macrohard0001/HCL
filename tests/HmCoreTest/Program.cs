@@ -4225,7 +4225,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号 ≥ 0.16.13（当前 0.20.3）", csproj43.Contains("<Version>0.20.3</Version>"));
+    Check("版本号 ≥ 0.16.13（当前 0.20.4）", csproj43.Contains("<Version>0.20.4</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4541,7 +4541,7 @@ try
 {
     // ① 版本号
     var csproj51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.20.3", csproj51.Contains("<Version>0.20.3</Version>"));
+    Check("版本号升至 0.20.4", csproj51.Contains("<Version>0.20.4</Version>"));
 
     // ② AppSettings.Material 默认 mica + 往返
     Check("51.2 Material 默认 mica", AppSettings.Instance.Material == "mica");
@@ -4719,9 +4719,10 @@ try
 
     // ⑥ 网页模式：自动兜底 + 切换按钮状态
     var seedCs = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SeedMapTool.xaml.cs")));
-    Check("网页探索器：WebView2 失败自动走系统浏览器兜底（默认模式也兜底）",
-        seedCs.Contains("ExplorerFallbackServer.Start") && seedCs.Contains("WebBrowserFallback")
-        && seedCs.Contains("自动打开浏览器"));
+    Check("网页探索器：在线优先 + 离线/失败自动回退内置页（默认模式也兜底）",
+        seedCs.Contains("ProbeRemoteExplorerAsync") && seedCs.Contains("RemoteExplorerUrl")
+        && seedCs.Contains("NavigateLocalExplorer")
+        && seedCs.Contains("ExplorerFallbackServer.Start") && seedCs.Contains("WebBrowserFallback"));
     Check("网页模式切换按钮双态图标（🌐 / 🗺）", seedCs.Contains("BtnWebMode.Content = \"🗺\"")
         && seedCs.Contains("BtnWebMode.Content = \"🌐\""));
 }
@@ -4825,8 +4826,8 @@ try
     Check("v0.20.3：3D 模块（WebGL 透视 + 轨道相机 + 高度网格 + 群系配色）",
         d3.Contains("mat4.perspective") && d3.Contains("mat4.lookAt") && d3.Contains("buildMesh")
         && d3.Contains("biomeRgb"));
-    Check("v0.20.3：WebGL1 索引用 Uint16（32 位索引需扩展，已避免）",
-        d3.Contains("new Uint16Array((n - 1) * (n - 1) * 6)") && d3.Contains("gl.UNSIGNED_SHORT"));
+    Check("v0.20.4：WebGL1 索引用 Uint16（32 位索引需扩展，已避免）",
+        d3.Contains("new Uint16Array(mainIdx + sideQuads * 6)") && d3.Contains("gl.UNSIGNED_SHORT"));
     Check("v0.20.3：宿主注入入口 __hm3dLoad（base64 高度+群系）", d3.Contains("window.__hm3dLoad = function"));
     Check("v0.20.3：3D 覆盖层 DOM + 按钮 + 样式",
         html56.Contains("id=\"view3dOverlay\"") && html56.Contains("id=\"toggle3d\"")
@@ -4842,6 +4843,56 @@ try
         glue56.Contains("hm_height_grid") && glue56.Contains("mapApproxHeight"));
 }
 catch (Exception ex) { Check("第 56 节 v0.20.3（3D 地形预览）", false, ex.Message); }
+
+// ==================== 第 57 节 v0.20.4：在线探索器 + 单文件内嵌资源 + 3D 打磨 ====================
+try
+{
+    var web57 = FindUp(Path.Combine("src", "HardmacroCraft", "Assets", "Web"));
+    var d3b = File.ReadAllText(Path.Combine(web57, "explorer-3d.js"));
+    var app57 = File.ReadAllText(Path.Combine(web57, "explorer-app.js"));
+    var css57 = File.ReadAllText(Path.Combine(web57, "explorer.css"));
+    var sm57 = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SeedMapTool.xaml.cs")));
+
+    // ① 内置浏览器在线优先 + 本地兜底
+    Check("v0.20.4：内置浏览器在线优先连接站点，离线回退内置页",
+        sm57.Contains("RemoteExplorerUrl = \"https://wkd.gg/minecraft/world-explorer\"")
+        && sm57.Contains("ProbeRemoteExplorerAsync") && sm57.Contains("NavigateLocalExplorer")
+        && sm57.Contains("IsLocalExplorerPage"));
+    Check("v0.20.4：在线站点加载失败自动切内置页（NavigationCompleted 判定）",
+        sm57.Contains("if (!e.IsSuccess && _usingRemoteExplorer)"));
+
+    // ② 单文件版：Assets/Web 编进程序集，缺失时解压到 LocalAppData
+    var csproj57 = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
+    Check("v0.20.4：Assets/Web 内嵌进程序集（单文件版无需附带资源目录）",
+        csproj57.Contains(@"EmbeddedResource Include=""Assets\Web\**\*.*"""));
+    var wa57 = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Services", "WebAssets.cs")));
+    Check("v0.20.4：WebAssets 解压兜底（LocalAppData / web-assets / 版本目录）",
+        wa57.Contains("web-assets") && wa57.Contains("GetManifestResourceNames")
+        && wa57.Contains("HardmacroCraft.Assets.Web."));
+    Check("v0.20.4：WebView2 映射与回环服务统一走 WebAssets.Root",
+        sm57.Contains("Services.WebAssets.Root")
+        && sm57.Contains("ExplorerFallbackServer.Start(Services.WebAssets.Root)"));
+
+    // ③ 3D 打磨：默认视角 / 天空 / 裙边 / 标记 / 跟随中心
+    Check("v0.20.4：3D 默认视角更斜 + 天空渐变 + 剖面裙边",
+        d3b.Contains("PITCH_DEFAULT = 0.62") && css57.Contains("linear-gradient(#0a1622")
+        && d3b.Contains("pushSide"));
+    Check("v0.20.4：3D 结构/出生点标记（POINTS 管线 + 页面导出）",
+        d3b.Contains("window.__hm3dMarkers") && d3b.Contains("gl.POINTS")
+        && app57.Contains("markers3d"));
+    Check("v0.20.4：3D 跟随地图中心采样",
+        d3b.Contains("function requestHostData")
+        && d3b.Contains("__hm3dLoad = function (b64, n, spanBlocks, cx, cz)")
+        && sm57.Contains("\"hm3d-request\"") && sm57.Contains("JsonDocument.Parse"));
+
+    // ④ 版本下拉标注 3D / Map only + 参考站点结构配色
+    Check("v0.20.4：版本下拉标注 3D / Map only",
+        app57.Contains("function hasTerrain3d") && app57.Contains("\"Map only\""));
+    Check("v0.20.4：结构图标 20px 渲染 + 参考站点配色",
+        app57.Contains("ctx.scale(1.25, 1.25)")
+        && app57.Contains("color:\"#e3b566\"") && app57.Contains("color:\"#4fc3e8\""));
+}
+catch (Exception ex) { Check("第 57 节 v0.20.4", false, ex.Message); }
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");

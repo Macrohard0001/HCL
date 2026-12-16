@@ -126,6 +126,16 @@ const VERSIONS = ["1.21", "1.21.3", "1.21.1", "1.20.6", "1.19.4", "1.19.2", "1.1
   "1.16.5", "1.16.1", "1.15.2", "1.14.4", "1.13.2", "1.12.2", "1.11.2", "1.10.2", "1.9.4", "1.8.9"];
 const LATEST_VERSION = VERSIONS[0];
 
+/** v0.20.4：参考站点在版本下拉里标注地形能力 —— 1.18.2 起為新地形（3D），
+ *  更早版本只有地图（Map only），与 wkd.gg 的标注一致。 */
+function hasTerrain3d(v) {
+  const p = v.split(".").map(x => parseInt(x, 10) || 0), q = [1, 18, 2];
+  for (let i = 0; i < 3; i++) {
+    if ((p[i] || 0) !== q[i]) return (p[i] || 0) > q[i];
+  }
+  return true;
+}
+
 /* cubiomes MC version enum ints (native biomes.h) for structure-config branching */
 const MC_1_8_9 = 11, MC_1_9_4 = 12, MC_1_13_2 = 16, MC_1_15_2 = 18, MC_1_16_1 = 19,
       MC_1_17_1 = 21, MC_1_18_2 = 22, MC_1_19_2 = 23, MC_1_20_6 = 25, MC_1_21_1 = 26,
@@ -137,16 +147,16 @@ const MC_1_8_9 = 11, MC_1_9_4 = 12, MC_1_13_2 = 16, MC_1_15_2 = 18, MC_1_16_1 = 
  * Stronghold is NOT enumerable by this engine (StrongholdIter API, no enum id) —
  * omitted per spec rule "don't ship buttons the engine can't back". */
 const STRUCTURES = [
-  {key:"village",linkId:1,name:"Village",type:5,color:"#ff4040",defaultOn:true,priority:0,minMc:2,dims:[0],rs:(mc)=>mc<=MC_1_17_1?32:34},
-  {key:"monument",linkId:4,name:"Ocean Monument",type:8,color:"#e0c040",defaultOn:true,priority:2,minMc:MC_1_8_9,dims:[0],rs:()=>32},
+  {key:"village",linkId:1,name:"Village",type:5,color:"#e3b566",defaultOn:true,priority:0,minMc:2,dims:[0],rs:(mc)=>mc<=MC_1_17_1?32:34},
+  {key:"monument",linkId:4,name:"Ocean Monument",type:8,color:"#4fc3e8",defaultOn:true,priority:2,minMc:MC_1_8_9,dims:[0],rs:()=>32},
   {key:"ancient_city",linkId:6,name:"Ancient City",type:13,color:"#60e0ff",defaultOn:true,priority:3,minMc:MC_1_19_2,dims:[0],rs:()=>24},
   {key:"trial_chambers",linkId:7,name:"Trial Chambers",type:24,color:"#40e0c0",defaultOn:true,priority:4,minMc:MC_1_21_1,dims:[0],rs:()=>34},
   {key:"world_spawn",linkId:32,name:"World Spawn",type:-1,color:"#4ce050",defaultOn:true,priority:5,minMc:2,dims:[0],special:"spawn"},
   {key:"fortress",linkId:19,name:"Nether Fortress",type:18,color:"#c04040",defaultOn:true,priority:6,minMc:MC_1_8_9,dims:[-1],rs:(mc)=>mc<=MC_1_15_2?16:27},
   {key:"bastion",linkId:20,name:"Bastion Remnant",type:19,color:"#e08030",defaultOn:true,priority:7,minMc:MC_1_16_1,dims:[-1],rs:()=>27},
   {key:"end_city",linkId:21,name:"End City",type:20,color:"#e0e0b0",defaultOn:true,priority:8,minMc:MC_1_9_4,dims:[1],rs:()=>20},
-  {key:"mansion",linkId:3,name:"Woodland Mansion",type:9,color:"#c060e0",defaultOn:false,priority:14,minMc:MC_1_13_2-2,dims:[0],rs:()=>80},
-  {key:"outpost",linkId:5,name:"Pillager Outpost",type:10,color:"#2050c0",defaultOn:false,priority:15,minMc:MC_1_13_2+1,dims:[0],rs:()=>32},
+  {key:"mansion",linkId:3,name:"Woodland Mansion",type:9,color:"#b07a4c",defaultOn:false,priority:14,minMc:MC_1_13_2-2,dims:[0],rs:()=>80},
+  {key:"outpost",linkId:5,name:"Pillager Outpost",type:10,color:"#e2574c",defaultOn:false,priority:15,minMc:MC_1_13_2+1,dims:[0],rs:()=>32},
   {key:"trail_ruins",linkId:8,name:"Trail Ruins",type:23,color:"#d0c090",defaultOn:false,priority:16,minMc:MC_1_20_6,dims:[0],rs:()=>34},
   {key:"desert_pyramid",linkId:9,name:"Desert Pyramid",type:1,color:"#30c0f0",defaultOn:false,priority:17,minMc:MC_1_8_9-5,dims:[0],rs:()=>32},
   {key:"jungle_temple",linkId:10,name:"Jungle Temple",type:2,color:"#30e0a0",defaultOn:false,priority:18,minMc:MC_1_8_9-5,dims:[0],rs:()=>32},
@@ -1123,7 +1133,11 @@ function drawStructures(ctx, vp) {
 
 function drawStructIcon(ctx, px, pz, s) {
   const size = 16;
-  const x = px - size / 2, z = pz - size / 2;
+  // v0.20.4：参考站点结构图标为 20px 方格 —— 以 16px 绘制后整体放大 1.25 倍
+  ctx.save();
+  ctx.translate(px, pz);
+  ctx.scale(1.25, 1.25);
+  const x = -size / 2, z = -size / 2;
   const k = String(s.key || "");
   // v0.20.2：彩色圆角底 + 白色象形符号（此前深色底把结构色压暗，远处看只是黑块）
   ctx.fillStyle = "rgba(10,14,18,.55)";
@@ -1135,7 +1149,7 @@ function drawStructIcon(ctx, px, pz, s) {
   if (ctx.roundRect) ctx.roundRect(x, z, size, size, 4); else ctx.rect(x, z, size, size);
   ctx.fill();
   ctx.fillStyle = "rgba(255,255,255,.95)";
-  const cx = px, cz = pz;
+  const cx = 0, cz = 0;
   const shape = k.indexOf("village") >= 0 ? "house"
     : k.indexOf("monument") >= 0 ? "temple"
     : (k.indexOf("fortress") >= 0 || k.indexOf("stronghold") >= 0 || k.indexOf("bastion") >= 0) ? "tower"
@@ -1186,6 +1200,7 @@ function drawStructIcon(ctx, px, pz, s) {
     ctx.moveTo(cx - 4, cz - 4); ctx.lineTo(cx + 4, cz + 4);
     ctx.moveTo(cx + 4, cz - 4); ctx.lineTo(cx - 4, cz + 4);
     ctx.stroke();
+    ctx.restore();
     return;
   } else {
     ctx.beginPath(); ctx.arc(cx, cz, 3.4, 0, Math.PI * 2); ctx.fill();
@@ -1193,6 +1208,7 @@ function drawStructIcon(ctx, px, pz, s) {
   ctx.strokeStyle = "rgba(255,255,255,.55)";
   ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.arc(cx, cz, 2, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
 }
 
 function drawPins(ctx) {
@@ -1881,7 +1897,7 @@ function initWorldForm() {
     li.setAttribute("role", "option");
     li.tabIndex = -1;
     li.dataset.value = v;
-    li.innerHTML = `<span>${v}</span><span class="v-tag">${v === LATEST_VERSION ? "Latest" : "Java"}</span>`;
+    li.innerHTML = `<span>${v}</span><span class="v-tag">${v === LATEST_VERSION ? "Latest · 3D" : (hasTerrain3d(v) ? "3D" : "Map only")}</span>`;
     li.addEventListener("click", () => { selectVersion(v); closeVersionList(); $("versionButton").focus(); });
     verList.appendChild(li);
   }
@@ -2793,6 +2809,8 @@ window.__we = {
   loadWorld, parseSeedText,
   // v0.20.3：供 3D 地形预览模块复用引擎与配色
   getEngine: () => M, biomeRgb, biomeName,
+  // v0.20.4：3D 预览里的结构/出生点标记（视野内、与地图开关一致）
+  markers3d: () => collectVisibleStructures().map(s => ({ x: s.x, z: s.z, color: s.color || "#ffffff" })),
 };
 
 })();
