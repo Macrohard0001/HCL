@@ -93,5 +93,8 @@ public static class MapViewerWindow
         // v0.16.19：预挂载已移除 —— SetContent 会以 Grid 重新承载 grid
         Services.FluentDialog.SetContent(win, grid); // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭
         win.Show();
+        // v0.20.6：独立窗口打开后明确切换焦点（此前生成后窗口被主窗口压在后面）
+        win.Activate();
+        win.Focus();
     }
 }

@@ -381,9 +381,7 @@
     <sys:String x:Key="S.Set.Material">Window material (Fluent)</sys:String>
     <sys:String x:Key="S.Set.MaterialMica">Classic (Mica)</sys:String>
     <sys:String x:Key="S.Set.MaterialAcrylic">Acrylic</sys:String>
-    <sys:String x:Key="S.Set.MaterialBlur">Glass blur</sys:String>
-    <sys:String x:Key="S.Set.MaterialLiquid">Liquid glass (approx.)</sys:String>
-    <sys:String x:Key="S.Set.MaterialHint">Fluent style only, applied instantly; blur / liquid glass use private system APIs and keep the previous material if unsupported. Liquid glass is an enhanced-acrylic approximation (no official Win11 liquid-glass API yet).</sys:String>
+    <sys:String x:Key="S.Set.MaterialHint">Fluent style only, applied instantly. Uses official Windows window materials: Classic (Mica) / Acrylic; unsupported systems fall back to the classic opaque look. The old glass-blur / liquid-glass options were removed because they relied on unsupported private APIs (black windows, blurry text, frame drops).</sys:String>
     <sys:String x:Key="S.Set.Behavior">Launch behavior</sys:String>
     <sys:String x:Key="S.Set.GameRoot">Game directory (.minecraft)</sys:String>
     <sys:String x:Key="S.Set.GameRootHint">Defaults to the launcher folder so it travels with your installation.</sys:String>
@@ -538,7 +536,7 @@
     <!-- v0.1.3 launcher memory optimization -->
     <sys:String x:Key="S.Set.LauncherMemOpt">Launcher memory optimization</sys:String>
     <sys:String x:Key="S.Set.LauncherMemOptHint">Automatically reclaim memory after heavy operations (downloads / installs / launches) and during idle periods, keeping the launcher light in the background. Disabling may increase resident memory.</sys:String>
-    <sys:String x:Key="S.Set.LauncherMemNow">Launcher memory usage: {0} MB (same metric as Task Manager) · commit {1} MB</sys:String>
+    <sys:String x:Key="S.Set.LauncherMemNow">Process memory usage: {0} MB (private working set, same metric as Task Manager) · commit {1} MB</sys:String>
     <sys:String x:Key="S.Set.ModSetupBackup">One-Click Setup: back up mods before removal</sys:String>
     <sys:String x:Key="S.Set.ModSetupBackupHint">Files deleted by "One-Click Mod Setup → Remove" are copied to config/mod-backup/ first so they can be restored.</sys:String>
     <!-- ===== Azure Client ID 获取引导（v0.1.3） ===== -->

@@ -26,57 +26,61 @@ public partial class ToolsPage : Page
             (string?)TryFindResource("S.Tool.SlimeTitle") ?? "种子地图", new SeedMapTool(), (1100, 760),
             fullBleed: true);
 
+    // v0.20.6：世界地图是「扫描 / 选择 / 生成」小面板，不是地图画布本身 ——
+    // 不再满窗铺放（此前 content 无边距直贴窗口边缘 + 大片空白）
     private void OpenWorldMap_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.MapTitle") ?? "世界地图", new WorldMapTool(), (1000, 720),
-            fullBleed: true);
+            (string?)TryFindResource("S.Tool.MapTitle") ?? "世界地图", new WorldMapTool(), (780, 460));
 
     private void OpenSpeedrun_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
             (string?)TryFindResource("S.Tool.SpeedTitle") ?? "速通工具箱", new SpeedrunTool(), (480, 620));
 
+    // v0.20.6：按内容量给每个工具合适的初始窗口尺寸 —— 此前全部 880×660，
+    // 两三个按钮的小工具打开后一大片空白，观感像"页面没加载完"
     private void OpenServer_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.SrvTitle") ?? "服务器状态查询", new ServerStatusTool());
+            (string?)TryFindResource("S.Tool.SrvTitle") ?? "服务器状态查询", new ServerStatusTool(), (680, 420));
 
     private void OpenShots_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.ShotsTitle") ?? "截图管理", new ScreenshotsTool());
+            (string?)TryFindResource("S.Tool.ShotsTitle") ?? "截图管理", new ScreenshotsTool(), (660, 380));
 
     private void OpenBackup_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.BackupTitle") ?? "实例备份 / 恢复", new BackupTool());
+            (string?)TryFindResource("S.Tool.BackupTitle") ?? "实例备份 / 恢复", new BackupTool(), (700, 400));
 
     private void OpenMigration_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.MigTitle") ?? "导入其他启动器版本", new MigrationTool());
+            (string?)TryFindResource("S.Tool.MigTitle") ?? "导入其他启动器版本", new MigrationTool(), (760, 420));
 
     private void OpenBedrock_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.BedrockTitle") ?? "基岩版", new BedrockTool());
+            (string?)TryFindResource("S.Tool.BedrockTitle") ?? "基岩版", new BedrockTool(), (800, 460));
 
     private void OpenDoctor_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.DoctorTitle") ?? "一键诊断", new DoctorTool());
+            (string?)TryFindResource("S.Tool.DoctorTitle") ?? "一键诊断", new DoctorTool(), (640, 360));
 
     private void OpenWorlds_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.WorldsTitle") ?? "世界存档管理", new WorldsTool());
+            (string?)TryFindResource("S.Tool.WorldsTitle") ?? "世界存档管理", new WorldsTool(), (940, 660));
 
     private void OpenLog_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.LogTitle") ?? "日志查看器", new LogTool());
+            (string?)TryFindResource("S.Tool.LogTitle") ?? "日志查看器", new LogTool(), (940, 640));
+
     private void OpenTrash_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.TrashTitle") ?? "回收站", new TrashTool());
+            (string?)TryFindResource("S.Tool.TrashTitle") ?? "回收站", new TrashTool(), (900, 440));
 
     private void OpenUuid_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.UuidTitle") ?? "UUID / 头像查询", new UuidTool());
+            (string?)TryFindResource("S.Tool.UuidTitle") ?? "UUID / 头像查询", new UuidTool(), (720, 420));
 
     private void OpenMotd_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.MotdTitle") ?? "MOTD 颜色代码", new MotdTool());
+            (string?)TryFindResource("S.Tool.MotdTitle") ?? "MOTD 颜色代码", new MotdTool(), (720, 500));
 
     // ===== v0.16.22：工具搜索过滤 =====
 

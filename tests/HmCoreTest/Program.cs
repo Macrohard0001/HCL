@@ -3202,18 +3202,11 @@ try
     Check("看门狗：边界（恰好 45 秒不触发）", !LauncherService.IsStalled(now - 45_000, now));
     Check("看门狗：自定义超时", LauncherService.IsStalled(now - 5_000, now, 4_000));
 
-    // 34.4 内存口径：专用工作集纯函数（Valid=1 且 Shared=0 计私有页）
-    var flags = new ulong[]
-    {
-        (1UL << 0) | (0UL << 15),              // 私有页
-        (1UL << 0) | (1UL << 15),              // 共享页（不计）
-        (1UL << 0) | (2UL << 15),              // 可共享页（不计）
-        0UL,                                   // 无效页（不计）
-        (1UL << 0) | (0UL << 15) | (1UL << 23) // 私有且锁定（计）
-    };
-    Check("ComputePrivateBytes 只计私有页", MemoryManager.ComputePrivateBytes(flags) == 2 * 4096,
-        MemoryManager.ComputePrivateBytes(flags).ToString());
-    Check("ComputePrivateBytes 自定义页大小", MemoryManager.ComputePrivateBytes(flags, 8192) == 2 * 8192);
+    // 34.4 v0.20.6 内存口径：专用工作集改由 PSAPI EX2 直接给出
+    var memCs = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Services", "MemoryManager.cs")));
+    Check("内存口径：读取 PROCESS_MEMORY_COUNTERS_EX2.PrivateWorkingSetSize",
+        memCs.Contains("PROCESS_MEMORY_COUNTERS_EX2") && memCs.Contains("PrivateWorkingSetSize")
+        && !memCs.Contains("extern bool QueryWorkingSetEx"));
     Check("PrivateWorkingSetMb 非负且 ≤ WorkingSetMb",
         MemoryManager.PrivateWorkingSetMb >= 0
         && MemoryManager.PrivateWorkingSetMb <= MemoryManager.WorkingSetMb,
@@ -4225,7 +4218,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号 ≥ 0.16.13（当前 0.20.5）", csproj43.Contains("<Version>0.20.5</Version>"));
+    Check("版本号 ≥ 0.16.13（当前 0.20.6）", csproj43.Contains("<Version>0.20.6</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4541,24 +4534,25 @@ try
 {
     // ① 版本号
     var csproj51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.20.5", csproj51.Contains("<Version>0.20.5</Version>"));
+    Check("版本号升至 0.20.6", csproj51.Contains("<Version>0.20.6</Version>"));
 
     // ② AppSettings.Material 默认 mica + 往返
     Check("51.2 Material 默认 mica", AppSettings.Instance.Material == "mica");
-    AppSettings.Instance.Material = "liquid";
+    AppSettings.Instance.Material = "acrylic";
     AppSettings.Instance.Save();
     AppSettings.Load();
-    Check("51.2 Material 往返保存 / 加载", AppSettings.Instance.Material == "liquid");
+    Check("51.2 Material 往返保存 / 加载", AppSettings.Instance.Material == "acrylic");
     AppSettings.Instance.Material = "mica";
     AppSettings.Instance.Save();
     AppSettings.Load();
 
-    // ③ App 材质基础设施：官方通道 + DWM 私有层（blur / liquid）
+    // ③ App 材质基础设施：只用系统官方 WindowBackdrop（私有 AccentPolicy 已移除）
     var appText51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "App.xaml.cs")));
-    Check("51.3 材质基础设施（FluentBackdrop + ApplyFluentMaterial + AccentPolicy blur/acrylic）",
+    Check("51.3 材质基础设施（FluentBackdrop + ApplyFluentMaterial + WindowBackdrop 支持度回退）",
         appText51.Contains("FluentBackdrop") && appText51.Contains("ApplyFluentMaterial")
-        && appText51.Contains("AccentBlurBehind") && appText51.Contains("AccentAcrylicBlurBehind")
-        && appText51.Contains("SetWindowCompositionAttribute"));
+        && appText51.Contains("WindowBackdrop.IsSupported")
+        && appText51.Contains("WindowBackdrop.ApplyBackdrop")
+        && !appText51.Contains("extern bool SetWindowCompositionAttribute"));
 
     // ④ 侧栏平滑滚动：ScrollSidebarByWheel 走 SmoothScroll（不再 Cancel + 直连偏移）
     Check("51.4 侧栏平滑滚动（SmoothScroll.ScrollTo 接管，不再直连 ScrollToVerticalOffset）",
@@ -4570,11 +4564,12 @@ try
     var setCs51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "SettingsPage.xaml.cs")));
     var zh51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.zh-CN.xaml")));
     var en51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Themes", "Languages", "Strings.en.xaml")));
-    Check("51.5 设置页材质四选项（mica/acrylic/blur/liquid + 双语字符串 + Metro 禁用）",
-        setXaml51.Contains("CmbMaterial") && setXaml51.Contains("Tag=\"liquid\"")
+    Check("51.5 设置页材质两档（mica/acrylic + 双语字符串 + Metro 禁用；私有选项已移除）",
+        setXaml51.Contains("CmbMaterial") && setXaml51.Contains("Tag=\"mica\"")
+        && setXaml51.Contains("Tag=\"acrylic\"") && !setXaml51.Contains("Tag=\"liquid\"")
         && setCs51.Contains("CmbMaterial_SelectionChanged") && setCs51.Contains("RefreshMaterialPanel")
-        && zh51.Contains("S.Set.MaterialMica") && zh51.Contains("S.Set.MaterialLiquid")
-        && en51.Contains("S.Set.MaterialBlur"));
+        && zh51.Contains("S.Set.MaterialMica") && zh51.Contains("S.Set.MaterialAcrylic")
+        && en51.Contains("S.Set.MaterialAcrylic"));
 
     // ⑥ 版本管理页游戏目录直达入口（PCL 同款）
     var verXaml51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Views", "VersionsPage.xaml")));
@@ -4866,9 +4861,9 @@ try
     Check("v0.20.4：Assets/Web 内嵌进程序集（单文件版无需附带资源目录）",
         csproj57.Contains(@"EmbeddedResource Include=""Assets\Web\**\*.*"""));
     var wa57 = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Services", "WebAssets.cs")));
-    Check("v0.20.4：WebAssets 解压兜底（LocalAppData / web-assets / 版本目录）",
+    Check("v0.20.4：WebAssets 解压兜底（LocalAppData / web-assets / 版本目录，保留子目录）",
         wa57.Contains("web-assets") && wa57.Contains("GetManifestResourceNames")
-        && wa57.Contains("HardmacroCraft.Assets.Web."));
+        && wa57.Contains("Assets/Web/") && wa57.Contains("Directory.CreateDirectory"));
     Check("v0.20.4：WebView2 映射与回环服务统一走 WebAssets.Root",
         sm57.Contains("Services.WebAssets.Root")
         && sm57.Contains("ExplorerFallbackServer.Start(Services.WebAssets.Root)"));

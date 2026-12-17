@@ -381,9 +381,7 @@
     <sys:String x:Key="S.Set.Material">窗体材质（Fluent）</sys:String>
     <sys:String x:Key="S.Set.MaterialMica">传统（Mica 云母）</sys:String>
     <sys:String x:Key="S.Set.MaterialAcrylic">亚克力</sys:String>
-    <sys:String x:Key="S.Set.MaterialBlur">毛玻璃</sys:String>
-    <sys:String x:Key="S.Set.MaterialLiquid">液态玻璃（近似）</sys:String>
-    <sys:String x:Key="S.Set.MaterialHint">仅 Fluent 风格生效，切换立即保存；毛玻璃 / 液态玻璃走系统私有接口，个别环境不支持时保持原材质。液态玻璃为增强亚克力近似实现（Win11 暂无官方液态玻璃 API）。</sys:String>
+    <sys:String x:Key="S.Set.MaterialHint">仅 Fluent 风格生效，切换立即保存。采用 Windows 官方窗口材质：传统（Mica 云母）/ 亚克力；不支持的系统会自动回退为传统不透明外观。旧版的毛玻璃 / 液态玻璃因依赖不受支持的私有接口（易黑屏、发虚、掉帧）已移除。</sys:String>
     <sys:String x:Key="S.Set.Behavior">启动行为</sys:String>
     <sys:String x:Key="S.Set.GameRoot">游戏目录（.minecraft）</sys:String>
     <sys:String x:Key="S.Set.GameRootHint">默认位于启动器同目录，随目录一起携带。</sys:String>
@@ -538,7 +536,7 @@
     <!-- v0.1.3 启动器内存优化 -->
     <sys:String x:Key="S.Set.LauncherMemOpt">启动器内存优化</sys:String>
     <sys:String x:Key="S.Set.LauncherMemOptHint">重大操作（下载 / 安装 / 启动）结束后与空闲时段自动回收内存并压缩物理内存占用，启动器长挂后台更省。关闭后常驻内存可能更高。</sys:String>
-    <sys:String x:Key="S.Set.LauncherMemNow">启动器当前内存占用：{0} MB（与任务管理器同口径）· 提交 {1} MB</sys:String>
+    <sys:String x:Key="S.Set.LauncherMemNow">本进程内存占用：{0} MB（专用工作集，与任务管理器同口径）· 提交 {1} MB</sys:String>
     <sys:String x:Key="S.Set.ModSetupBackup">一键配置：移除 Mod 前先备份</sys:String>
     <sys:String x:Key="S.Set.ModSetupBackupHint">「一键配置 Mods → 开始移除」删除文件前先复制到 config/mod-backup/，误删可找回。</sys:String>
     <!-- ===== Azure Client ID 获取引导（v0.1.3） ===== -->

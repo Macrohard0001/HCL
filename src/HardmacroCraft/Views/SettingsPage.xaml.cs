@@ -119,8 +119,15 @@ public partial class SettingsPage : Page
             foreach (ComboBoxItem i in CmbThemeStyle.Items)
                 if ((string)i.Tag == AppSettings.Instance.ThemeStyle) { CmbThemeStyle.SelectedItem = i; break; }
             // v0.18.0：Fluent 壳窗体材质回显
+            // v0.20.6：旧版 blur / liquid 已并入亚克力，找不到匹配项时归位到 Mica
             foreach (ComboBoxItem i in CmbMaterial.Items)
                 if ((string)i.Tag == AppSettings.Instance.Material) { CmbMaterial.SelectedItem = i; break; }
+            if (CmbMaterial.SelectedItem is null)
+            {
+                foreach (ComboBoxItem i in CmbMaterial.Items)
+                    if ((string)i.Tag == "mica") { CmbMaterial.SelectedItem = i; break; }
+                AppSettings.Instance.Material = "mica";
+            }
             RefreshMaterialPanel();
             _applyingTheme = false;
             // v0.16.6：滚轮设置（跟随系统 / 手动像素，默认 90px）
@@ -457,15 +464,14 @@ public partial class SettingsPage : Page
         TxtMemDetected.Text = string.Format(tpl, total, rec);
     }
 
-    /// <summary>v0.1.3：显示启动器当前内存占用。v0.1.13 改为「专用工作集」口径（与
-    /// 任务管理器默认「内存」列完全同口径：只统计本进程独占且驻留物理内存的页），
-    /// 每 2 秒实时刷新 —— 此前的「专用内存（提交）」包含大量已提交但未驻留 / 共享映射的页，
-    /// 用户对比任务管理器（如 31 MB）与启动器读数（500+ MB）觉得算错。</summary>
+    /// <summary>v0.1.3：显示启动器当前内存占用。v0.20.6 起专用工作集直接读取
+    /// PSAPI PROCESS_MEMORY_COUNTERS_EX2.PrivateWorkingSetSize（任务管理器同口径），
+    /// 修正此前自行遍历工作集页表导致的读数失真；每 2 秒实时刷新。</summary>
     private void RefreshLauncherMem()
     {
         if (TxtLauncherMem == null) return;
         var tpl = (string)TryFindResource("S.Set.LauncherMemNow") ??
-                  "启动器当前内存占用：{0} MB（与任务管理器同口径）· 提交 {1} MB";
+                  "本进程内存占用：{0} MB（专用工作集，与任务管理器同口径）· 提交 {1} MB";
         TxtLauncherMem.Text = string.Format(tpl,
             Services.MemoryManager.PrivateWorkingSetMb, Services.MemoryManager.PrivateMb);
     }
@@ -583,15 +589,15 @@ public partial class SettingsPage : Page
         _applyingTheme = false;
     }
 
-    /// <summary>v0.18.0：Fluent 壳窗体材质（传统 / 亚克力 / 毛玻璃 / 液态玻璃），热切即时生效；
-    /// Metro 壳固定不透明，材质选择禁用。</summary>
+    /// <summary>v0.18.0：Fluent 壳窗体材质，热切即时生效；v0.20.6 仅保留系统官方
+    /// Mica / 亚克力两档（私有毛玻璃 / 液态玻璃已移除）。Metro 壳固定不透明，选择禁用。</summary>
     private void CmbMaterial_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_applyingTheme) return;
         if (CmbMaterial.SelectedItem is not ComboBoxItem item || item.Tag is not string material) return;
         AppSettings.Instance.Material = material;
         AppSettings.Instance.Save();
-        // 重走主题应用：官方材质通道（mica / acrylic）+ DWM 私有层（blur / liquid）一并刷新
+        // 重走主题应用：官方材质通道（WindowBackdrop）随主题一起刷新
         App.ApplyTheme(AppSettings.Instance.Theme);
         RefreshMaterialPanel();
     }

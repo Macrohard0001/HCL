@@ -51,8 +51,9 @@ public static class ToolHostWindow
             Title = title,
             Width = w,
             Height = h,
-            MinWidth = Math.Min(560, w),
-            MinHeight = Math.Min(420, h),
+            // v0.20.6：内容自身声明了 MinWidth / MinHeight 时以其为准（窄窗不再挤压控件）
+            MinWidth = Math.Max(content.MinWidth, Math.Min(560, w)),
+            MinHeight = Math.Max(content.MinHeight, Math.Min(420, h)),
             WindowStartupLocation = forceChild
                 ? WindowStartupLocation.CenterOwner
                 : WindowStartupLocation.CenterScreen,
@@ -79,6 +80,10 @@ public static class ToolHostWindow
             {
                 Content = content,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                // v0.20.6：工具内容随窗宽铺开（此前 ScrollViewer 默认 Left，窗口拉宽后
+                // 内容仍缩在左侧，右侧整片空白）；并禁止横向滚动条（布局按可用宽度自适应）
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
             };
             // v0.16.19：勿在 SetContent 前预挂 content（Win.Content 已设父级再入 Grid 会抛 InvalidOperationException）
             // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭

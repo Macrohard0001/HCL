@@ -485,44 +485,24 @@ public partial class App : Application
 
     // ===== v0.18.0：Fluent 壳窗体材质（传统 Mica / 亚克力 / 毛玻璃 / 液态玻璃） =====
 
-    /// <summary>Fluent 壳官方通道材质：mica（默认）/ acrylic。blur / liquid 由 DWM 私有接口兜底，此处先给 Mica。</summary>
+    /// <summary>
+    /// v0.20.6：Fluent 壳材质只使用系统官方窗口背景（DWM_SYSTEMBACKDROP_TYPE）：
+    /// mica（默认）/ acrylic。旧版本保存的 blur / liquid 迁移为 acrylic ——
+    /// 此前的私有 SetWindowCompositionAttribute 实现会与 Wpf.Ui 的 Mica 叠加冲突，
+    /// 在 Win11 上表现为窗口全透明 / 黑块 / 发虚 / 掉帧，已整体移除。
+    /// </summary>
     internal static Wpf.Ui.Controls.WindowBackdropType FluentBackdrop =>
         string.Equals(AppSettings.Instance.Material, "acrylic", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(AppSettings.Instance.Material, "blur", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(AppSettings.Instance.Material, "liquid", StringComparison.OrdinalIgnoreCase)
             ? Wpf.Ui.Controls.WindowBackdropType.Acrylic
             : Wpf.Ui.Controls.WindowBackdropType.Mica;
 
-    private const int AccentDisabled = 0;
-    private const int AccentBlurBehind = 3;          // Win10 式毛玻璃（DWM 高斯模糊）
-    private const int AccentAcrylicBlurBehind = 4;   // 增强亚克力（支持自定义 tint，液态玻璃退化实现）
-    private const int WindowCompositionAttributeId = 19; // DWMWA_WINDOW_COMPOSITION_ATTRIBUTE
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct AccentPolicy
-    {
-        public int AccentState;
-        public int AccentFlags;
-        public uint GradientColor; // ABGR：alpha 高字节 + B/G/R
-        public int AnimationId;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct WindowCompositionAttribData
-    {
-        public int Attribute;
-        public IntPtr Data;
-        public int SizeOfData;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttribData data);
-
     /// <summary>
-    /// 套用 Fluent 壳材质（主题应用 / 材质热切时调用）：
-    /// - mica / acrylic：清除 AccentPolicy，交给 Wpf.Ui 官方通道；
-    /// - blur：AccentBlurBehind（毛玻璃，Win10 式模糊，无 tint）；
-    /// - liquid：AccentAcrylicBlurBehind + 按深浅色低透明 tint（Win11 暂无公开的 DWM「液态玻璃」API，
-    ///   此为视觉近似的退化实现，行为不受系统支持度保证，失败时保持当前材质不崩）。
-    /// blur / liquid 需将窗体底色透明化才能透出背景模糊。
+    /// v0.18.0：套用 Fluent 壳材质（主题应用 / 材质热切时调用）。
+    /// v0.20.6：统一走 Wpf.Ui 官方 WindowBackdrop —— 先检测当前系统的支持度，
+    /// 不支持 Acrylic 的旧系统自动回退 Mica，再不行退回不透明（None），
+    /// 不再透明化窗体背景（黑屏/文字发虚的根因）。
     /// </summary>
     internal static void ApplyFluentMaterial(Window win)
     {
@@ -530,46 +510,14 @@ public partial class App : Application
         {
             if (string.Equals(AppSettings.Instance.ThemeStyle, "metro", StringComparison.OrdinalIgnoreCase))
                 return; // Metro 固定不透明，材质设置不参与
-            var hwnd = new System.Windows.Interop.WindowInteropHelper(win).EnsureHandle();
-            var material = (AppSettings.Instance.Material ?? "mica").ToLowerInvariant();
-            switch (material)
-            {
-                case "blur":
-                    SetAccent(hwnd, AccentBlurBehind, 0x01000000u);
-                    win.Background = Brushes.Transparent;
-                    break;
-                case "liquid":
-                {
-                    // ABGR tint：深色 0x66 透明度 #1C1C1C；浅色 0x80 透明度 #F2F2F2
-                    var dark = ApplicationThemeManager.GetAppTheme() != ApplicationTheme.Light;
-                    SetAccent(hwnd, AccentAcrylicBlurBehind, dark ? 0x661C1C1Cu : 0x80F2F2F2u);
-                    win.Background = Brushes.Transparent;
-                    break;
-                }
-                default:
-                    SetAccent(hwnd, AccentDisabled, 0); // mica / acrylic：清除私有层，Wpf.Ui 接管
-                    break;
-            }
+            var backdrop = FluentBackdrop;
+            if (!Wpf.Ui.Controls.WindowBackdrop.IsSupported(backdrop))
+                backdrop = Wpf.Ui.Controls.WindowBackdropType.Mica;
+            if (!Wpf.Ui.Controls.WindowBackdrop.IsSupported(backdrop))
+                backdrop = Wpf.Ui.Controls.WindowBackdropType.None;
+            Wpf.Ui.Controls.WindowBackdrop.ApplyBackdrop(win, backdrop);
         }
-        catch { /* 平台不支持（远程会话 / 旧系统）时保持当前材质即可 */ }
-    }
-
-    private static void SetAccent(IntPtr hwnd, int state, uint gradientColor)
-    {
-        var policy = new AccentPolicy { AccentState = state, AccentFlags = 2, GradientColor = gradientColor };
-        var ptr = Marshal.AllocHGlobal(Marshal.SizeOf<AccentPolicy>());
-        try
-        {
-            Marshal.StructureToPtr(policy, ptr, false);
-            var data = new WindowCompositionAttribData
-            {
-                Attribute = WindowCompositionAttributeId,
-                Data = ptr,
-                SizeOfData = Marshal.SizeOf<AccentPolicy>(),
-            };
-            SetWindowCompositionAttribute(hwnd, ref data);
-        }
-        finally { Marshal.FreeHGlobal(ptr); }
+        catch { /* 远程会话 / 旧系统不支持时保持当前外观即可 */ }
     }
 
     private static void ApplyShapeTokens(ResourceDictionary resources, bool metro)

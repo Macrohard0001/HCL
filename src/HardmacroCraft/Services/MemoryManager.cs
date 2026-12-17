@@ -15,12 +15,12 @@ namespace HardmacroCraft.Services;
 /// 桌面单窗口应用下工作集与暂停时间都优于服务器 GC。
 ///
 /// v0.1.12 内存占用口径修复：此前设置页把 WorkingSet64（完整工作集，含大量系统 DLL
-/// 与共享映射）当作“内存占用”展示，数值与任务管理器对不上（任务管理器进程列是
-/// “活动专用工作集”，详细信息列里另有“提交大小”），用户对比后觉得“算得不准”。
-/// 现在统一为双口径：
-///   - 专用内存（PrivateMb）= PROCESS_MEMORY_COUNTERS_EX.PrivateUsage（提交大小），
-///     与进程实际独占的内存一致，是设置页展示口径；
-///   - 工作集（WorkingSetMb）= WorkingSet64，物理内存口径，与“内存清理”收益对应。
+/// 与共享映射）当作“内存占用”展示，数值与任务管理器对不上。
+/// v0.20.6：专用工作集直接取 PSAPI PROCESS_MEMORY_COUNTERS_EX2.PrivateWorkingSetSize
+///（系统统计字段），此前的 QueryWorkingSetEx 自算实现存在结构性错误、读数失真。
+/// 当前设置页双口径：
+///   - 专用工作集（PrivateWorkingSetMb）= EX2.PrivateWorkingSetSize，任务管理器同口径；
+///   - 提交大小（PrivateMb）= EX.PrivateUsage。
 /// </summary>
 public static class MemoryManager
 {
@@ -56,91 +56,39 @@ public static class MemoryManager
 
     /// <summary>
     /// v0.1.13：专用工作集（MB）—— 与任务管理器默认「内存」列完全同口径（只统计
-    /// 本进程独占、且驻留在物理内存的页）。此前展示的“专用内存(提交)”包含大量已提交
-    /// 但未驻留 / 共享映射的页，用户对比任务管理器（31 MB）与启动器（500+ MB）觉得算错。
-    /// v0.15.0 修复「首次显示不正确」：QueryWorkingSetEx 缓冲区加宽 + 重试加多，
-    /// 统计瞬时失败时沿用上一次成功值，不再直接以完整工作集口径显示首读数。
+    /// 本进程独占、且驻留在物理内存的页）。
+    /// v0.20.6：改为直接读取 PSAPI PROCESS_MEMORY_COUNTERS_EX2.PrivateWorkingSetSize。
+    /// 此前用 QueryWorkingSetEx 自行统计：未填写每项 VirtualAddress、按 IntPtr 大小
+    /// 而非 WORKING_SET_EX_INFORMATION 结构大小步进读取，数值严重失真（用户反馈
+    /// 「内存占用显示不准」的根因）。EX2 字段由系统直接给出，无需自行遍历页表。
     /// </summary>
     public static long PrivateWorkingSetMb
     {
         get
         {
             if (OperatingSystem.IsWindows() && TryGetPrivateWorkingSet(out var bytes) && bytes > 0)
-            {
-                _lastGoodPrivateWsBytes = bytes;
                 return bytes / (1024 * 1024);
-            }
-            // v0.15.0：统计瞬时失败 → 沿用上一次成功值；尚无成功值 → 工作集兜底
-            //（正常不再发生：缓冲余量已加宽 + 5 轮重试；工作集口径保证 ≤ 真实工作集）
-            if (_lastGoodPrivateWsBytes > 0)
-                return _lastGoodPrivateWsBytes / (1024 * 1024);
+            // 非 Windows / 系统不提供 EX2 时退回完整工作集（仅作展示兜底）
             return WorkingSetMb;
         }
     }
 
-    /// <summary>v0.15.0：最近一次成功的专用工作集字节数（瞬时失败时沿用，0 = 尚无成功值）。</summary>
-    private static long _lastGoodPrivateWsBytes;
-
-    /// <summary>
-    /// 纯逻辑（进测试）：按 PSAPI_WORKING_SET_EX_BLOCK 标志位统计专用物理内存字节数。
-    /// 私有页判定：Valid(bit0)=1 且 Shared(bit15-16)=0（0=私有，1=共享，2=可共享）。
-    /// 与任务管理器「内存（活动专用工作集）」同口径。
-    /// </summary>
-    public static long ComputePrivateBytes(IEnumerable<ulong> blockFlags, int pageSize = 4096)
-    {
-        long total = 0;
-        foreach (var f in blockFlags)
-        {
-            if ((f & 1UL) == 0) continue;                    // Valid:1 = bit0
-            var shared = (f >> 15) & 0x3UL;                  // Shared:2 = bit15-16
-            if (shared != 0) continue;                       // 0 = 私有
-            total += pageSize;
-        }
-        return total;
-    }
-
-    /// <summary>QueryWorkingSetEx 遍历工作集页表，统计专用工作集字节（仅 Windows）。</summary>
+    /// <summary>读取 PROCESS_MEMORY_COUNTERS_EX2 的专用工作集字节数（仅 Windows）。</summary>
     private static bool TryGetPrivateWorkingSet(out long bytes)
     {
         bytes = 0;
         try
         {
-            var counters = new PROCESS_MEMORY_COUNTERS_EX
+            var counters = new PROCESS_MEMORY_COUNTERS_EX2
             {
-                cb = (uint)System.Runtime.InteropServices.Marshal.SizeOf<PROCESS_MEMORY_COUNTERS_EX>(),
+                cb = (uint)System.Runtime.InteropServices.Marshal.SizeOf<PROCESS_MEMORY_COUNTERS_EX2>(),
             };
             if (!GetProcessMemoryInfo(GetCurrentProcess(), ref counters, counters.cb))
                 return false;
-            var wsPages = (ulong)counters.WorkingSetSize / 4096UL;
-            if (wsPages == 0) return false;
-
-            // 缓冲区：头（NumberOfEntries，IntPtr）+ 每页一个 IntPtr 大小的块。
-            // 工作集随时在变，逐轮放大缓冲重试：
-            // v0.15.0 首读修复 —— 首轮余量从 +20% 提到 +100%（工作集在两次调用间
-            // 快速增长时旧余量不够，QueryWorkingSetEx 连续失败会静默回落到错误口径，
-            // 造成设置页首次显示的内存占用明显偏高），重试 3 → 5 轮。
-            var capacity = (ulong)((wsPages * 2) + 8192);
-            for (var round = 0; round < 5; round++, capacity = (ulong)(capacity * 2) + 8192)
-            {
-                var size = (uint)(IntPtr.Size + (long)capacity * IntPtr.Size);
-                var buf = System.Runtime.InteropServices.Marshal.AllocHGlobal((IntPtr)size);
-                try
-                {
-                    if (!QueryWorkingSetEx(GetCurrentProcess(), buf, size))
-                        continue;
-                    var count = (ulong)System.Runtime.InteropServices.Marshal.ReadIntPtr(buf);
-                    if (count == 0) return false;
-                    var basePtr = IntPtr.Add(buf, IntPtr.Size);
-                    var flags = new ulong[count];
-                    for (ulong i = 0; i < count; i++)
-                        flags[i] = (ulong)System.Runtime.InteropServices.Marshal.ReadIntPtr(
-                            basePtr, (int)(i * (ulong)IntPtr.Size));
-                    bytes = ComputePrivateBytes(flags);
-                    return true;
-                }
-                finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(buf); }
-            }
-            return false;
+            var value = (long)counters.PrivateWorkingSetSize;
+            if (value <= 0) return false;
+            bytes = value;
+            return true;
         }
         catch { return false; }
     }
@@ -178,6 +126,25 @@ public static class MemoryManager
         public IntPtr PrivateUsage;
     }
 
+    /// <summary>v0.20.6：PSAPI 扩展版计数器 —— 末尾两项含系统统计的专用工作集。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROCESS_MEMORY_COUNTERS_EX2
+    {
+        public uint cb;
+        public uint PageFaultCount;
+        public UIntPtr PeakWorkingSetSize;
+        public UIntPtr WorkingSetSize;
+        public UIntPtr QuotaPeakPagedPoolUsage;
+        public UIntPtr QuotaPagedPoolUsage;
+        public UIntPtr QuotaPeakNonPagedPoolUsage;
+        public UIntPtr QuotaNonPagedPoolUsage;
+        public UIntPtr PagefileUsage;
+        public UIntPtr PeakPagefileUsage;
+        public IntPtr PrivateUsage;
+        public UIntPtr PrivateWorkingSetSize;
+        public UIntPtr SharedCommitUsage;
+    }
+
     [DllImport("kernel32.dll")]
     private static extern IntPtr GetCurrentProcess();
 
@@ -185,7 +152,7 @@ public static class MemoryManager
     private static extern bool GetProcessMemoryInfo(IntPtr hProcess, ref PROCESS_MEMORY_COUNTERS_EX counters, uint cb);
 
     [DllImport("psapi.dll", SetLastError = true)]
-    private static extern bool QueryWorkingSetEx(IntPtr hProcess, IntPtr pv, uint cb);
+    private static extern bool GetProcessMemoryInfo(IntPtr hProcess, ref PROCESS_MEMORY_COUNTERS_EX2 counters, uint cb);
 
     /// <summary>
     /// 启动器是否忙碌（游戏启动流程 / 任务中心运行中的任务）。

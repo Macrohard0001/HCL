@@ -26,6 +26,8 @@ public static class ScreenshotViewerWindow
             Height = 640,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ExtendsContentIntoTitleBar = true,
+            // v0.20.6：统一窗口图标（此前任务栏显示默认泛型图标）
+            Icon = Views.Tools.ToolHostWindow.LoadAppIcon(),
         };
         if (owner?.IsLoaded == true) win.Owner = owner; else win.Owner = App.Current.MainWindow;
 
@@ -113,6 +115,9 @@ public static class ScreenshotViewerWindow
         // v0.16.19：预挂载已移除 —— SetContent 会以 Grid 重新承载 grid
         Services.FluentDialog.SetContent(win, grid); // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭
         win.Show();
+        // v0.20.6：打开后抢回前台焦点
+        win.Activate();
+        win.Focus();
     }
 
     /// <summary>单个缩略图条目：图 + 文件名 / 修改时间两行说明，双击系统查看器打开。</summary>

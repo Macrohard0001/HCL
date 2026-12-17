@@ -12,7 +12,8 @@ namespace HardmacroCraft.Services;
 /// </summary>
 public static class WebAssets
 {
-    private const string Prefix = "HardmacroCraft.Assets.Web.";
+    // v0.20.6：清单名按 LogicalName 生成（Assets/Web/…），保留 Mirror 等子目录层级
+    private const string Prefix = "Assets/Web/";
     private static string? _root;
 
     /// <summary>Assets/Web 目录（带内置解压兜底，永远返回一个可用路径）。</summary>
@@ -36,11 +37,17 @@ public static class WebAssets
                 Directory.CreateDirectory(dir);
                 foreach (var name in asm.GetManifestResourceNames())
                 {
-                    if (!name.StartsWith(Prefix, StringComparison.Ordinal)) continue;
-                    var file = name.Substring(Prefix.Length);
+                    var normalized = name.Replace('\\', '/');
+                    if (!normalized.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                    // v0.20.6：按目录层级解压（Mirror/…、icon/… 等子目录必须原样还原）
+                    var relative = normalized.Substring(Prefix.Length)
+                        .Replace('/', Path.DirectorySeparatorChar);
+                    var dstPath = Path.Combine(dir, relative);
+                    var dstDir = Path.GetDirectoryName(dstPath);
+                    if (!string.IsNullOrEmpty(dstDir)) Directory.CreateDirectory(dstDir);
                     using var src = asm.GetManifestResourceStream(name);
                     if (src is null) continue;
-                    using var dst = File.Create(Path.Combine(dir, file));
+                    using var dst = File.Create(dstPath);
                     src.CopyTo(dst);
                 }
             }

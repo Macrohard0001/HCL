@@ -49,7 +49,16 @@ public partial class SeedMapTool : UserControl
     public SeedMapTool()
     {
         InitializeComponent();
-        Loaded += (_, _) => RefreshStructurePanel();
+        Loaded += (_, _) =>
+        {
+            RefreshStructurePanel();
+            // v0.20.6：打开工具即默认网页版（在线站点优先，离线用打包镜像）——
+            // 此前必须先生成一次原生地图才会自动进入网页模式，用户看到的是空白画布
+            if (_webDefaultTried) return;
+            _webDefaultTried = true;
+            SeedMapHost.Visibility = Visibility.Visible;
+            _ = EnterWebExplorerAsync(userInitiated: false);
+        };
         ChkSpawn.Visibility = Visibility.Collapsed; // 生成后才显示（无地图时无意义）
         SidePanel.Visibility = Visibility.Collapsed;
     }
@@ -782,6 +791,8 @@ public partial class SeedMapTool : UserControl
                 WvExplorer.CoreWebView2.Navigate(RemoteExplorerUrl);
             else
                 NavigateOfflineExplorer();
+            // v0.20.6：网页模式即使尚未生成原生地图也必须让宿主可见
+            SeedMapHost.Visibility = Visibility.Visible;
             WvExplorer.Visibility = Visibility.Visible;
             SeedMapImage.Visibility = Visibility.Collapsed;
             TxtCursor.Visibility = Visibility.Collapsed;
@@ -896,17 +907,20 @@ public partial class SeedMapTool : UserControl
     /// </summary>
     private async void BtnWebMode_Click(object sender, RoutedEventArgs e)
     {
-        if (SeedMapHost.Visibility != Visibility.Visible)
-        {
-            TxtStatus.Text = (string?)TryFindResource("S.Tool.SeedFirst") ?? "请先生成种子地图。";
-            return;
-        }
         if (!_webMode)
         {
+            // v0.20.6：网页模式随时可进（不再要求先生成原生地图）
+            SeedMapHost.Visibility = Visibility.Visible;
             await EnterWebExplorerAsync(userInitiated: true);
         }
         else
         {
+            // 回到原生地图：没有底图时提示先生成（按钮语义仍是"切换视图"）
+            if (SeedMapImage.Source is not BitmapSource)
+            {
+                TxtStatus.Text = (string?)TryFindResource("S.Tool.SeedFirst") ?? "请先生成种子地图。";
+                return;
+            }
             WvExplorer.Visibility = Visibility.Collapsed;
             SeedMapImage.Visibility = Visibility.Visible;
             TxtCursor.Visibility = Visibility.Visible;

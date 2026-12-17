@@ -14,9 +14,9 @@
     <Copyright>Copyright (c) 2026 Fox_Ryn (Macrohard0001)</Copyright>
     <FileDescription>Hardmacro Craft Launcher</FileDescription>
     <RootNamespace>HardmacroCraft</RootNamespace>
-    <Version>0.20.5</Version>
-    <AssemblyVersion>0.20.5.0</AssemblyVersion>
-    <FileVersion>0.20.5.0</FileVersion>
+    <Version>0.20.6</Version>
+    <AssemblyVersion>0.20.6.0</AssemblyVersion>
+    <FileVersion>0.20.6.0</FileVersion>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -32,6 +32,11 @@
     <!-- fix3：原生库（wpfgfx / PresentationNative 等）打进单文件并在 exe 旁自解压，
          避免部分环境（杀软拦截临时目录 / 只读目录）下 WPF 原生库加载失败无法启动 -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- v0.20.6：单文件版真正只产出一个 exe —— 不再输出依赖项的 XML 文档，
+         Assets/Web 也不再复制到输出目录（已内嵌，运行时解压到 LocalAppData） -->
+    <AllowedReferenceRelatedFileExtensions Condition="'$(PublishSingleFile)' == 'true'">none</AllowedReferenceRelatedFileExtensions>
+    <DebugType Condition="'$(PublishSingleFile)' == 'true'">none</DebugType>
+    <DebugSymbols Condition="'$(PublishSingleFile)' == 'true'">false</DebugSymbols>
   </PropertyGroup>
 
   <ItemGroup>
@@ -46,9 +51,14 @@
   <ItemGroup>
     <Resource Include="Assets\icon.ico" />
     <!-- v0.16.22：网页探索器（本地 HTML + cubiomes-wasm，WebView2 经虚拟域名 hcl.web 加载） -->
-    <None Include="Assets\Web\**\*" CopyToOutputDirectory="PreserveNewest" />
-    <!-- v0.20.4：同一批资源也编进程序集 —— 单文件版只分发 exe 时首次运行自动解压；v0.20.5 起含离线镜像 -->
-    <EmbeddedResource Include="Assets\Web\**\*.*" />
+    <!-- v0.20.6：单文件发布不再复制 Assets/Web（仅 exe 一个文件；资源已内嵌并在运行时解压） -->
+    <None Include="Assets\Web\**\*" CopyToOutputDirectory="PreserveNewest"
+          Condition="'$(PublishSingleFile)' != 'true'" />
+    <!-- v0.20.4：同一批资源也编进程序集 —— 单文件版只分发 exe 时首次运行自动解压；v0.20.5 起含离线镜像
+         v0.20.6：LogicalName 保留目录层级（此前清单名把 / 和 - 都压成 .，离线镜像解压后目录结构丢失） -->
+    <EmbeddedResource Include="Assets\Web\**\*.*">
+      <LogicalName>Assets/Web/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="Assets\Data\mod-names-zh.json" />
     <Resource Include="Assets\icon.jpg" />
     <Resource Include="Assets\grass.jpg" />
@@ -66,8 +76,10 @@
   <ItemGroup>
     <None Include="..\..\native\bin\Cubiomes.dll" CopyToOutputDirectory="PreserveNewest"
           Link="Cubiomes.dll" Visible="false" />
+    <!-- v0.20.6：Linux 测试引擎，Windows 构建/发布不再附带 -->
     <None Include="..\..\native\bin\libCubiomes.so" CopyToOutputDirectory="PreserveNewest"
-          Link="libCubiomes.so" Visible="false" />
+          Link="libCubiomes.so" Visible="false"
+          Condition="!$(RuntimeIdentifier.StartsWith('win')) and '$(OS)' != 'Windows_NT'" />
   </ItemGroup>
 
 </Project>

@@ -47,7 +47,7 @@
                                 <ComboBoxItem Content="{DynamicResource S.Set.ThemeStyleMetro}" Tag="metro" />
                             </ComboBox>
                         </StackPanel>
-                        <!-- v0.18.0：Fluent 壳窗体材质（传统 / 亚克力 / 毛玻璃 / 液态玻璃），热切即时生效 -->
+                        <!-- v0.18.0：Fluent 壳窗体材质；v0.20.6 只保留系统官方两档（Mica / 亚克力），热切即时生效 -->
                         <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
                             <TextBlock Text="{DynamicResource S.Set.Material}" FontWeight="Medium"
                                        VerticalAlignment="Center" Margin="0,0,12,0" />
@@ -55,8 +55,6 @@
                                       SelectionChanged="CmbMaterial_SelectionChanged">
                                 <ComboBoxItem Content="{DynamicResource S.Set.MaterialMica}" Tag="mica" />
                                 <ComboBoxItem Content="{DynamicResource S.Set.MaterialAcrylic}" Tag="acrylic" />
-                                <ComboBoxItem Content="{DynamicResource S.Set.MaterialBlur}" Tag="blur" />
-                                <ComboBoxItem Content="{DynamicResource S.Set.MaterialLiquid}" Tag="liquid" />
                             </ComboBox>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">

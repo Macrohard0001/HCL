@@ -9,7 +9,8 @@
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" Style="{StaticResource HmScrollViewer}">
-        <StackPanel Margin="24,12,24,16" MaxWidth="820">
+        <!-- v0.20.6：工具网格整体居中（宽窗口下不再贴左） -->
+        <StackPanel Margin="24,12,24,16" MaxWidth="820" HorizontalAlignment="Center">
 
             <!-- v0.16.22：工具搜索（工具数量增多后的即时过滤） -->
             <ui:TextBox x:Name="TxtToolSearch" Height="34" Margin="0,0,0,4"
