@@ -14,9 +14,9 @@
     <Copyright>Copyright (c) 2026 Fox_Ryn (Macrohard0001)</Copyright>
     <FileDescription>Hardmacro Craft Launcher</FileDescription>
     <RootNamespace>HardmacroCraft</RootNamespace>
-    <Version>0.20.4</Version>
-    <AssemblyVersion>0.20.4.0</AssemblyVersion>
-    <FileVersion>0.20.4.0</FileVersion>
+    <Version>0.20.5</Version>
+    <AssemblyVersion>0.20.5.0</AssemblyVersion>
+    <FileVersion>0.20.5.0</FileVersion>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -47,7 +47,7 @@
     <Resource Include="Assets\icon.ico" />
     <!-- v0.16.22：网页探索器（本地 HTML + cubiomes-wasm，WebView2 经虚拟域名 hcl.web 加载） -->
     <None Include="Assets\Web\**\*" CopyToOutputDirectory="PreserveNewest" />
-    <!-- v0.20.4：同一批资源也编进程序集 —— 单文件版只分发 exe 时首次运行自动解压 -->
+    <!-- v0.20.4：同一批资源也编进程序集 —— 单文件版只分发 exe 时首次运行自动解压；v0.20.5 起含离线镜像 -->
     <EmbeddedResource Include="Assets\Web\**\*.*" />
     <EmbeddedResource Include="Assets\Data\mod-names-zh.json" />
     <Resource Include="Assets\icon.jpg" />

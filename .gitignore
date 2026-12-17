@@ -1,2 +1,5 @@
 bin/
 obj/
+
+# 构建期抓取的参考站点离线镜像（tools/mirror-wkd.js 生成；不入库，仅进打包产物）
+src/HardmacroCraft/Assets/Web/Mirror/

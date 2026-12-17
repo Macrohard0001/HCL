@@ -4225,7 +4225,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号 ≥ 0.16.13（当前 0.20.4）", csproj43.Contains("<Version>0.20.4</Version>"));
+    Check("版本号 ≥ 0.16.13（当前 0.20.5）", csproj43.Contains("<Version>0.20.5</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4541,7 +4541,7 @@ try
 {
     // ① 版本号
     var csproj51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.20.4", csproj51.Contains("<Version>0.20.4</Version>"));
+    Check("版本号升至 0.20.5", csproj51.Contains("<Version>0.20.5</Version>"));
 
     // ② AppSettings.Material 默认 mica + 往返
     Check("51.2 Material 默认 mica", AppSettings.Instance.Material == "mica");
@@ -4721,7 +4721,7 @@ try
     var seedCs = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SeedMapTool.xaml.cs")));
     Check("网页探索器：在线优先 + 离线/失败自动回退内置页（默认模式也兜底）",
         seedCs.Contains("ProbeRemoteExplorerAsync") && seedCs.Contains("RemoteExplorerUrl")
-        && seedCs.Contains("NavigateLocalExplorer")
+        && seedCs.Contains("NavigateOfflineExplorer")
         && seedCs.Contains("ExplorerFallbackServer.Start") && seedCs.Contains("WebBrowserFallback"));
     Check("网页模式切换按钮双态图标（🌐 / 🗺）", seedCs.Contains("BtnWebMode.Content = \"🗺\"")
         && seedCs.Contains("BtnWebMode.Content = \"🌐\""));
@@ -4856,9 +4856,9 @@ try
     // ① 内置浏览器在线优先 + 本地兜底
     Check("v0.20.4：内置浏览器在线优先连接站点，离线回退内置页",
         sm57.Contains("RemoteExplorerUrl = \"https://wkd.gg/minecraft/world-explorer\"")
-        && sm57.Contains("ProbeRemoteExplorerAsync") && sm57.Contains("NavigateLocalExplorer")
+        && sm57.Contains("ProbeRemoteExplorerAsync") && sm57.Contains("NavigateOfflineExplorer")
         && sm57.Contains("IsLocalExplorerPage"));
-    Check("v0.20.4：在线站点加载失败自动切内置页（NavigationCompleted 判定）",
+    Check("v0.20.4：在线站点加载失败自动切离线页（NavigationCompleted 判定）",
         sm57.Contains("if (!e.IsSuccess && _usingRemoteExplorer)"));
 
     // ② 单文件版：Assets/Web 编进程序集，缺失时解压到 LocalAppData
@@ -4893,6 +4893,28 @@ try
         && app57.Contains("color:\"#e3b566\"") && app57.Contains("color:\"#4fc3e8\""));
 }
 catch (Exception ex) { Check("第 57 节 v0.20.4", false, ex.Message); }
+
+// ==================== 第 58 节 v0.20.5：打包内置参考站点离线镜像 ====================
+try
+{
+    var sm58 = File.ReadAllText(FindUp(Path.Combine("src", "HardmacroCraft", "Views", "Tools", "SeedMapTool.xaml.cs")));
+    var mirrorTool = FindUp(Path.Combine("tools", "mirror-wkd.js"));
+    Check("v0.20.5：构建期镜像脚本存在（抓取参考站点静态资源）",
+        File.Exists(mirrorTool) && File.ReadAllText(mirrorTool).Contains("wkd.gg")
+        && File.ReadAllText(mirrorTool).Contains("world-explorer"));
+    Check("v0.20.5：镜像产物不入库（.gitignore 忽略 Assets/Web/Mirror）",
+        File.ReadAllText(FindUp(".gitignore")).Contains("Assets/Web/Mirror/"));
+
+    Check("v0.20.5：离线优先参考站点镜像，缺失才退回自研内置页",
+        sm58.Contains("MirrorPageUrl = \"https://hcl.mirror/minecraft/world-explorer/\"")
+        && sm58.Contains("private static bool HasMirror()")
+        && sm58.Contains("NavigateOfflineExplorer") && sm58.Contains("NavigateBuiltinExplorer"));
+    Check("v0.20.5：镜像经独立虚拟域名映射（绝对路径资源可解析）",
+        sm58.Contains("\"hcl.mirror\"") && sm58.Contains("MirrorRoot,"));
+    Check("v0.20.5：WebView2 缺失时系统浏览器可用本地镜像",
+        sm58.Contains("ExplorerFallbackServer.Start(MirrorRoot)"));
+}
+catch (Exception ex) { Check("第 58 节 v0.20.5", false, ex.Message); }
 
 // ==================== 汇总 ====================
 Console.WriteLine($"\n========== 结果：{pass} 通过 / {fail} 失败 / {skip} 跳过 ==========");

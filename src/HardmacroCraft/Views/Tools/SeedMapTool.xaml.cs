@@ -640,17 +640,30 @@ public partial class SeedMapTool : UserControl
     // ---------- v0.16.22：网页探索器（WebView2 渲染） ----------
 
     /// <summary>v0.20.4：在线优先 —— 内置浏览器直接连参考站点，体验与网页完全一致；
-    /// 离线/加载失败时回退到随启动器打包的本地 Explorer.html（Assets/Web）。</summary>
+    /// v0.20.5：离线/加载失败时优先用打包进去的参考站点离线镜像（Assets/Web/Mirror），
+    /// 镜像缺失才退回自研的内置 Explorer.html。</summary>
     private const string RemoteExplorerUrl = "https://wkd.gg/minecraft/world-explorer";
+    private const string MirrorPageUrl = "https://hcl.mirror/minecraft/world-explorer/";
 
     private bool _webMode;
     private bool _usingRemoteExplorer;
+    private bool _usingMirrorExplorer;
     /// <summary>v0.19.0：默认网页模式只自动尝试一次（失败后不再打扰，留在原生地图）。</summary>
     private bool _webDefaultTried;
+
+    /// <summary>打包进去的参考站点离线镜像目录（构建期由 tools/mirror-wkd.js 生成）。</summary>
+    private static string MirrorRoot => Path.Combine(Services.WebAssets.Root, "Mirror");
 
     /// <summary>当前 WebView2 是否停在内置的本地探索器页面（3D 注入只对本地页生效）。</summary>
     private bool IsLocalExplorerPage()
         => WvExplorer.CoreWebView2 is not null && WvExplorer.Source?.Host == "hcl.web";
+
+    /// <summary>当前是否停在参考站点离线镜像页。</summary>
+    private bool IsMirrorPage()
+        => WvExplorer.CoreWebView2 is not null && WvExplorer.Source?.Host == "hcl.mirror";
+
+    private static bool HasMirror()
+        => File.Exists(Path.Combine(MirrorRoot, "minecraft", "world-explorer", "index.html"));
 
     /// <summary>探测参考站点是否可达（超时 4s，避免离线时卡住进入流程）。</summary>
     private static async Task<bool> ProbeRemoteExplorerAsync()
@@ -670,11 +683,26 @@ public partial class SeedMapTool : UserControl
     private string LocalExplorerQuery()
         => $"Explorer.html?seed={_seed}&ver={Uri.EscapeDataString(SelectedVersion())}&dim={_dim}&y={_biomeY}";
 
-    private void NavigateLocalExplorer()
+    private void NavigateBuiltinExplorer()
     {
         if (WvExplorer.CoreWebView2 is null) return;
         _usingRemoteExplorer = false;
+        _usingMirrorExplorer = false;
         WvExplorer.CoreWebView2.Navigate("https://hcl.web/" + LocalExplorerQuery());
+    }
+
+    /// <summary>离线页：优先参考站点镜像（体验与原站一致），没有镜像才用自研内置页。</summary>
+    private void NavigateOfflineExplorer()
+    {
+        if (WvExplorer.CoreWebView2 is null) return;
+        _usingRemoteExplorer = false;
+        if (HasMirror())
+        {
+            _usingMirrorExplorer = true;
+            WvExplorer.CoreWebView2.Navigate(MirrorPageUrl);
+            return;
+        }
+        NavigateBuiltinExplorer();
     }
 
     /// <summary>
@@ -697,6 +725,11 @@ public partial class SeedMapTool : UserControl
                 WvExplorer.CoreWebView2.SetVirtualHostNameToFolderMapping(
                     "hcl.web", Services.WebAssets.Root,
                     Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
+                // v0.20.5：参考站点离线镜像（路径与原站一致，绝对路径资源才能正确解析）
+                if (HasMirror())
+                    WvExplorer.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                        "hcl.mirror", MirrorRoot,
+                        Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
                 // v0.20.3：3D 地形预览 —— 网页侧无高度采样接口（wasm 未含），
                 // 由启动器用本机 cubiomes DLL 采样后注入（只对本地页生效）。
                 WvExplorer.CoreWebView2.WebMessageReceived += (_, ev) =>
@@ -722,28 +755,33 @@ public partial class SeedMapTool : UserControl
                         _ = Inject3dTerrainAsync();
                     }
                 };
-                // v0.20.4：在线站点加载失败（断网/被拦截）→ 自动回退本地内置探索器
+                // v0.20.5：在线站点加载失败（断网/被拦截）→ 先试参考站点离线镜像，再退内置页
                 WvExplorer.CoreWebView2.NavigationCompleted += (_, e) =>
                 {
-                    if (!IsLocalExplorerPage())
+                    if (IsMirrorPage())
                     {
-                        if (!e.IsSuccess && _usingRemoteExplorer)
-                        {
-                            NavigateLocalExplorer();
-                            TxtStatus.Text = (string?)TryFindResource("S.Tool.WebLocalFallback")
-                                ?? "在线探索器加载失败，已切换到内置离线探索器。";
-                        }
+                        if (!e.IsSuccess) NavigateBuiltinExplorer();
                         return;
                     }
-                    _ = Inject3dTerrainAsync();
+                    if (IsLocalExplorerPage())
+                    {
+                        _ = Inject3dTerrainAsync();
+                        return;
+                    }
+                    if (!e.IsSuccess && _usingRemoteExplorer)
+                    {
+                        NavigateOfflineExplorer();
+                        TxtStatus.Text = (string?)TryFindResource("S.Tool.WebLocalFallback")
+                            ?? "在线探索器加载失败，已切换到内置离线探索器。";
+                    }
                 };
             }
-            // v0.20.4：在线优先（体验 1:1）；不可达时用本地内置页
+            // v0.20.4：在线优先（体验 1:1）；v0.20.5 离线时优先参考站点镜像
             _usingRemoteExplorer = await ProbeRemoteExplorerAsync();
             if (_usingRemoteExplorer)
                 WvExplorer.CoreWebView2.Navigate(RemoteExplorerUrl);
             else
-                NavigateLocalExplorer();
+                NavigateOfflineExplorer();
             WvExplorer.Visibility = Visibility.Visible;
             SeedMapImage.Visibility = Visibility.Collapsed;
             TxtCursor.Visibility = Visibility.Collapsed;
@@ -751,19 +789,30 @@ public partial class SeedMapTool : UserControl
             BtnWebMode.Content = "🗺"; // v0.20.0：切换式按钮 —— 网页模式时图标切为地图
             TxtStatus.Text = _usingRemoteExplorer
                 ? "已连接在线世界探索器（wkd.gg）。"
-                : (string?)TryFindResource("S.Tool.WebModeOn")
-                  ?? "离线模式：使用内置网页探索器（本地 cubiomes-wasm 渲染）。";
+                : _usingMirrorExplorer
+                    ? "离线模式：已打开打包进启动器的世界探索器离线镜像。"
+                    : (string?)TryFindResource("S.Tool.WebModeOn")
+                      ?? "离线模式：使用内置网页探索器（本地 cubiomes-wasm 渲染）。";
             return true;
         }
         catch (Exception ex)
         {
             Services.BootLogger.Error("WebView2 初始化失败: " + Services.BootLogger.Format(ex));
             // v0.20.4：WebView2 缺失时优先在系统浏览器打开在线探索器（体验一致），
-            // 离线才起本地回环服务打开内置页（wasm 需要 http origin，file:// 会被拦截）。
+            // v0.20.5：离线时起本地回环服务打开参考站点镜像（wasm 需要 http origin）。
             if (await ProbeRemoteExplorerAsync() && TryOpenInBrowser(RemoteExplorerUrl))
             {
                 TxtStatus.Text = "未检测到 WebView2 运行时，已在系统浏览器打开在线世界探索器。";
                 return true;
+            }
+            if (HasMirror())
+            {
+                var mirrorUrl = Services.ExplorerFallbackServer.Start(MirrorRoot);
+                if (mirrorUrl is not null && TryOpenInBrowser(mirrorUrl + "minecraft/world-explorer/"))
+                {
+                    TxtStatus.Text = "未检测到 WebView2 运行时，已在系统浏览器打开内置的世界探索器离线镜像。";
+                    return true;
+                }
             }
             var url = Services.ExplorerFallbackServer.Start(Services.WebAssets.Root);
             if (url is not null && TryOpenInBrowser(url + LocalExplorerQuery()))
