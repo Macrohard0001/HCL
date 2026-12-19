@@ -39,9 +39,12 @@ public static class ToolHostWindow
     /// 真模态场景），默认 false —— 独立窗口。
     /// fullBleed = true 时内容满窗铺放（无边距 / 无宽度限制 / 无外层滚动），
     /// 供地图类工具自管滚动与布局。
-    /// </summary>
+    /// fill = true 时同样跳过外层滚动容器（保留 24px 边距）—— 供日志查看器等
+    /// 「主内容区随窗口拉伸」的工具；外层 ScrollViewer 会给内容无限高度，
+    /// 把 * 行压塌到 MinHeight。
     public static Wpf.Ui.Controls.FluentWindow Show(Window? owner, string title, UserControl content,
-        (double Width, double Height) size = default, bool forceChild = false, bool fullBleed = false)
+        (double Width, double Height) size = default, bool forceChild = false, bool fullBleed = false,
+        bool fill = false)
     {
         var (w, h) = size;
         if (w <= 0) w = 880;
@@ -71,6 +74,12 @@ public static class ToolHostWindow
         {
             // v0.16.22：地图类工具满窗铺放（自身已含交互布局，套滚动容器反而
             // 产生"页面超长 + 地图缩在 780px 里"的双重坏体验）
+            Services.FluentDialog.SetContent(win, content);
+        }
+        else if (fill)
+        {
+            // v0.20.7：跳过外层滚动容器但保留边距 —— 主内容区随窗口拉伸
+            content.Margin = new Thickness(24, 12, 24, 16);
             Services.FluentDialog.SetContent(win, content);
         }
         else

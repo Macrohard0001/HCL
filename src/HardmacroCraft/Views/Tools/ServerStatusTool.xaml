@@ -7,7 +7,7 @@
         <TextBlock Text="{DynamicResource S.Tool.SrvTitle}" Style="{StaticResource HmSectionTitle}"
                    Margin="0,0,0,4" />
         <TextBlock Text="{DynamicResource S.Tool.SrvHint}" Style="{StaticResource HmHint}"
-                   Margin="0,0,0,12" TextWrapping="Wrap" />
+                   Margin="0,0,0,10" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
             <ui:TextBox x:Name="TxtAddress" MinWidth="260" MinHeight="34"
                         PlaceholderText="{DynamicResource S.Tool.SrvPlaceholder}" />

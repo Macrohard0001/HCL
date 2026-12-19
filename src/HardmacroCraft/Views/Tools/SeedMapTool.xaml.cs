@@ -730,6 +730,10 @@ public partial class SeedMapTool : UserControl
                 var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment
                     .CreateAsync(userDataFolder: userData);
                 await WvExplorer.EnsureCoreWebView2Async(env);
+                // v0.20.7：清掉磁盘缓存 —— hcl.mirror/hcl.web 域名跨版本不变，
+                // 缓存命中旧版本资源会让本地探索器"呈现的还是旧版"
+                _ = WvExplorer.CoreWebView2.Profile.ClearBrowsingDataAsync(
+                    Microsoft.Web.WebView2.Core.CoreWebView2BrowsingDataKinds.DiskCache);
                 // 虚拟域名映射本地 Assets/Web，避免 file:// 限制（wasm/worker 加载需要）
                 WvExplorer.CoreWebView2.SetVirtualHostNameToFolderMapping(
                     "hcl.web", Services.WebAssets.Root,

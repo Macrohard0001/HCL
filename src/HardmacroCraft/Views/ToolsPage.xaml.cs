@@ -68,7 +68,8 @@ public partial class ToolsPage : Page
 
     private void OpenLog_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.LogTitle") ?? "日志查看器", new LogTool(), (940, 640));
+            (string?)TryFindResource("S.Tool.LogTitle") ?? "日志查看器", new LogTool(), (940, 640),
+            fill: true);
 
     private void OpenTrash_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),

@@ -1,14 +1,24 @@
-<!-- v0.16.8：日志查看器（独立窗口）—— 日志/崩溃列表 + 查看 + mclo.gs 上传 -->
+<!-- v0.16.8：日志查看器（独立窗口）—— 日志/崩溃列表 + 查看 + mclo.gs 上传
+     v0.20.7：StackPanel → Grid，日志内容区随窗口拉伸（此前写死 MaxHeight=380，
+     窗口拉大后底部一大截空白，观感像"没加载完"） -->
 <UserControl x:Class="HardmacroCraft.Views.Tools.LogTool"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
-    <StackPanel>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="160" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
         <TextBlock Text="{DynamicResource S.Tool.LogTitle}" Style="{StaticResource HmSectionTitle}"
                    Margin="0,0,0,4" />
         <TextBlock Text="{DynamicResource S.Tool.LogHint}" Style="{StaticResource HmHint}"
-                   Margin="0,0,0,10" TextWrapping="Wrap" />
-        <WrapPanel>
+                   Grid.Row="1" Margin="0,0,0,10" TextWrapping="Wrap" />
+        <WrapPanel Grid.Row="2">
             <ComboBox x:Name="CmbLogs" MinWidth="340" MinHeight="32" Margin="0,0,8,6"
                       DisplayMemberPath="Display"
                       SelectionChanged="CmbLogs_SelectionChanged" />
@@ -22,11 +32,12 @@
             <ui:Button x:Name="BtnLogsReveal" MinHeight="32" MinWidth="100" Margin="0,0,0,6"
                        Content="{DynamicResource S.Tool.LogReveal}" Click="BtnLogsReveal_Click" />
         </WrapPanel>
-        <TextBox x:Name="TxtLogContent" MinHeight="300" MaxHeight="380" Margin="0,8,0,0"
+        <TextBox x:Name="TxtLogContent" Grid.Row="3" Margin="0,8,0,0"
                  IsReadOnly="True" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
                  HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"
+                 VerticalContentAlignment="Top"
                  FontFamily="Consolas, Cascadia Mono, monospace" FontSize="12" />
-        <TextBlock x:Name="TxtLogsStatus" Style="{StaticResource HmHint}" Margin="0,8,0,0"
-                   TextWrapping="Wrap" />
-    </StackPanel>
+        <TextBlock x:Name="TxtLogsStatus" Grid.Row="4" Style="{StaticResource HmHint}"
+                   Margin="0,8,0,0" TextWrapping="Wrap" />
+    </Grid>
 </UserControl>
