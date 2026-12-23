@@ -158,6 +158,14 @@ public class AppSettings
     /// <summary>主页「快速进服」上次使用的服务器地址（host:port，fix6，PCL 同款记忆）。</summary>
     public string LastQuickServer { get; set; } = "";
 
+    /// <summary>
+    /// v0.20.8：网页探索器界面语言（种子地图设置）——"auto" = 跟随站点原版（英文），
+    /// "zh" = 注入中文词表汉化，"en" = 保持英文。
+    /// </summary>
+    public string SeedWebLang { get; set; } = "auto";
+    /// <summary>v0.20.8：打开种子地图工具时是否默认进入网页探索器模式。</summary>
+    public bool SeedWebDefault { get; set; } = true;
+
     // v0.15.9：联机（P2P / 中转）—— 中转服务器地址（host:port），
     // 服务端就绪后填入；为空时仅支持局域网发现 + 直连
     public string RelayEndpoint { get; set; } = "";

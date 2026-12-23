@@ -21,9 +21,10 @@ public partial class ToolsPage : Page
 
     // v0.16.21：全部独立窗口（不设 Owner）+ 各工具定制尺寸。
     // v0.16.22：地图类传 fullBleed —— 内容满窗（地图窗口不再出现外层滚动条）
+    // v0.20.8：标题修正 —— 此前误用史莱姆工具的标题（截图反馈：标题显示"史莱姆挂机点查询"）
     private void OpenSeed_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
-            (string?)TryFindResource("S.Tool.SlimeTitle") ?? "种子地图", new SeedMapTool(), (1100, 760),
+            (string?)TryFindResource("S.Tool.SeedMapTitle") ?? "种子地图 · 世界探索器", new SeedMapTool(), (1100, 760),
             fullBleed: true);
 
     // v0.20.6：世界地图是「扫描 / 选择 / 生成」小面板，不是地图画布本身 ——
@@ -82,6 +83,12 @@ public partial class ToolsPage : Page
     private void OpenMotd_Click(object sender, MouseButtonEventArgs e) =>
         ToolHostWindow.Show(Window.GetWindow(this),
             (string?)TryFindResource("S.Tool.MotdTitle") ?? "MOTD 颜色代码", new MotdTool(), (720, 500));
+
+    // v0.20.8：使用手册（内置离线文档查看器）
+    private void OpenManual_Click(object sender, MouseButtonEventArgs e) =>
+        ToolHostWindow.Show(Window.GetWindow(this),
+            (string?)TryFindResource("S.Tool.ManualTitle") ?? "使用手册", new DocsTool(), (1020, 720),
+            fill: true);
 
     // ===== v0.16.22：工具搜索过滤 =====
 

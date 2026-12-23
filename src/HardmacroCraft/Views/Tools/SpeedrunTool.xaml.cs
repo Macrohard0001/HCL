@@ -41,6 +41,31 @@ public partial class SpeedrunTool : UserControl
             ?? (pinned ? "已置顶" : "置顶");
     }
 
+    // ---- 超迷你窗口（v0.20.8）：只留计时器 + 圈数，缩到 250×180；再点还原 ----
+
+    private bool _mini;
+    private double _savedW, _savedH;
+
+    private void BtnMini_Click(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is not Window win) return;
+        _mini = !_mini;
+        SpeedSections.Visibility = _mini ? Visibility.Collapsed : Visibility.Visible;
+        TxtSpaceHint.Visibility = _mini ? Visibility.Collapsed : Visibility.Visible;
+        if (_mini)
+        {
+            _savedW = win.ActualWidth; _savedH = win.ActualHeight;
+            win.MinWidth = 200; win.MinHeight = 150;
+            win.Width = 250; win.Height = 180;
+        }
+        else
+        {
+            win.MinWidth = 400; win.MinHeight = 500;
+            if (_savedW > 0) win.Width = _savedW;
+            if (_savedH > 0) win.Height = _savedH;
+        }
+    }
+
     // ---- 计时器 ----
 
     private void UpdateTimerText()

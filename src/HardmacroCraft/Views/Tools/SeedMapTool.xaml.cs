@@ -45,22 +45,181 @@ public partial class SeedMapTool : UserControl
     private string _findName = "";
     private long _lastRenderSeed = long.MinValue; // v0.16.22：定位结果跟随种子
     private bool _skipViewReset;                  // v0.16.22：定位聚焦时保留用户视图
+    // v0.20.8：小窗 / 沉浸模式与设置面板状态
+    private bool _mini, _immersive, _applyingSeedSettings;
+    private double _savedW, _savedH;
+    private Window? Win => Window.GetWindow(this);
 
     public SeedMapTool()
     {
         InitializeComponent();
+        // v0.20.8：回显种子地图设置（网页版语言 / 默认进网页模式）
+        _applyingSeedSettings = true;
+        CmbWebLang.SelectedIndex = AppSettings.Instance.SeedWebLang switch
+        {
+            "zh" => 1,
+            "en" => 2,
+            _ => 0,
+        };
+        ChkWebDefault.IsChecked = AppSettings.Instance.SeedWebDefault;
+        _applyingSeedSettings = false;
+        TxtSeed.KeyDown += TxtSeed_KeyDown;
         Loaded += (_, _) =>
         {
             RefreshStructurePanel();
-            // v0.20.6：打开工具即默认网页版（在线站点优先，离线用打包镜像）——
-            // 此前必须先生成一次原生地图才会自动进入网页模式，用户看到的是空白画布
+            // v0.20.6：打开工具即默认网页版；v0.20.8 起可在设置里关闭默认进入
             if (_webDefaultTried) return;
             _webDefaultTried = true;
+            if (!AppSettings.Instance.SeedWebDefault) return;
             SeedMapHost.Visibility = Visibility.Visible;
             _ = EnterWebExplorerAsync(userInitiated: false);
         };
         ChkSpawn.Visibility = Visibility.Collapsed; // 生成后才显示（无地图时无意义）
         SidePanel.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>v0.20.8：种子框回车直接生成（对齐探索器输入习惯）。</summary>
+    private void TxtSeed_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            BtnGenerate_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+    }
+
+    // ---------- v0.20.8：小窗 / 沉浸模式 ----------
+
+    /// <summary>小窗模式：收起模式行 / 图例 / 侧栏，窗口缩到 680×540 挂机；再点还原。</summary>
+    private void BtnMini_Click(object sender, RoutedEventArgs e)
+    {
+        var win = Win;
+        if (win is null) return;
+        if (_immersive) ToggleImmersive(); // 互斥：先进沉浸则先退出
+        _mini = !_mini;
+        if (_mini)
+        {
+            _savedW = win.ActualWidth; _savedH = win.ActualHeight;
+            win.Width = 680; win.Height = 540;
+        }
+        else
+        {
+            if (_savedW > 0) win.Width = _savedW;
+            if (_savedH > 0) win.Height = _savedH;
+        }
+        ApplyChrome();
+    }
+
+    /// <summary>沉浸模式：只留地图（含标题栏以下全部收起，边距归零）；再点退出。</summary>
+    private void BtnImmersive_Click(object sender, RoutedEventArgs e) => ToggleImmersive();
+
+    private void ToggleImmersive()
+    {
+        _immersive = !_immersive;
+        if (_immersive && _mini) { _mini = false; if (_savedW > 0 && Win is { } w2) { w2.Width = _savedW; w2.Height = _savedH; } }
+        ApplyChrome();
+    }
+
+    /// <summary>按当前模式状态重算各区域可见性（与 Mode_Changed / 网页切换共用）。</summary>
+    private void ApplyChrome()
+    {
+        RootGrid.Margin = _immersive ? new Thickness(0) : new Thickness(16, 10, 16, 8);
+        TopBar.Visibility = _immersive ? Visibility.Collapsed : Visibility.Visible;
+        ModeBar.Visibility = _immersive ? Visibility.Collapsed : Visibility.Visible;
+        BottomBar.Visibility = _immersive ? Visibility.Collapsed : Visibility.Visible;
+        var hostVisible = SeedMapHost.Visibility == Visibility.Visible;
+        SidePanel.Visibility = !_immersive && !_mini && hostVisible ? Visibility.Visible : Visibility.Collapsed;
+        BtnMini.Visibility = BtnImmersive.Visibility = hostVisible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // ---------- v0.20.8：种子地图设置（网页版语言 / 默认模式） ----------
+
+    private void BtnSettings_Click(object sender, RoutedEventArgs e) =>
+        SeedSettingsPopup.IsOpen = !SeedSettingsPopup.IsOpen;
+
+    private void CmbWebLang_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_applyingSeedSettings || CmbWebLang.SelectedItem is not ComboBoxItem it || it.Tag is not string lang) return;
+        AppSettings.Instance.SeedWebLang = lang;
+        AppSettings.Instance.Save();
+        ApplyWebLang();
+    }
+
+    private void ChkWebDefault_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_applyingSeedSettings) return;
+        AppSettings.Instance.SeedWebDefault = ChkWebDefault.IsChecked == true;
+        AppSettings.Instance.Save();
+    }
+
+    /// <summary>网页版语言应用：仅镜像页注入（自研内置页本身就是中文；在线原站页跨域无法注入）。</summary>
+    private void ApplyWebLang()
+    {
+        if (WvExplorer.CoreWebView2 is null || !IsMirrorPage()) return;
+        var lang = AppSettings.Instance.SeedWebLang;
+        _ = lang == "zh"
+            ? WvExplorer.CoreWebView2.ExecuteScriptAsync(WebLangScript)
+            : WvExplorer.CoreWebView2.ExecuteScriptAsync(
+                "if(window.__hmLangTimer){clearInterval(window.__hmLangTimer);window.__hmLangTimer=0;}");
+    }
+
+    /// <summary>
+    /// 汉化注入脚本：按"整词精确匹配"替换文本节点（UI 菜单 / 群系 / 结构名约 110 条），
+    /// 定时器兜底处理地图上动态生成的标签；切回跟随站点时清掉定时器。
+    /// </summary>
+    private static string WebLangScript
+    {
+        get
+        {
+            var dict = new Dictionary<string, string>
+            {
+                // 顶栏 / 菜单
+                ["Overworld"] = "主世界", ["Nether"] = "下界", ["The End"] = "末地",
+                ["Soon"] = "即将上线", ["Host seed"] = "托管种子", ["Affiliate"] = "推广",
+                ["Biomes"] = "群系", ["Structures"] = "结构", ["Loot"] = "战利品",
+                ["Find"] = "查找", ["Pins"] = "图钉", ["Display"] = "显示",
+                ["Go to"] = "前往", ["Slime Base"] = "史莱姆基地", ["blocks"] = "方块",
+                ["Getting 3D ready"] = "正在准备 3D",
+                ["This happens once. The map keeps working meanwhile."] = "仅首次需要，地图同时可正常使用。",
+                // 群系（常见）
+                ["Grove"] = "雪林", ["Birch Forest"] = "白桦森林", ["Old Growth Birch Forest"] = "原始白桦森林",
+                ["Forest"] = "森林", ["Flower Forest"] = "繁花森林", ["Dark Forest"] = "黑森林",
+                ["Plains"] = "平原", ["Sunflower Plains"] = "向日葵平原", ["Desert"] = "沙漠",
+                ["Savanna"] = "热带草原", ["Savanna Plateau"] = "热带草原高原", ["Jungle"] = "丛林",
+                ["Bamboo Jungle"] = "竹林", ["Sparse Jungle"] = "稀疏丛林", ["Taiga"] = "针叶林",
+                ["Snowy Taiga"] = "积雪针叶林", ["Snowy Plains"] = "雪原", ["Ice Spikes"] = "冰刺之地",
+                ["Swamp"] = "沼泽", ["Mangrove Swamp"] = "红树林沼泽", ["Badlands"] = "恶地",
+                ["Wooded Badlands"] = "疏林恶地", ["Eroded Badlands"] = "风蚀恶地", ["Cherry Grove"] = "樱花林地",
+                ["Meadow"] = "草甸", ["Lush Caves"] = "繁茂洞穴", ["Dripstone Caves"] = "溶洞",
+                ["Deep Dark"] = "深暗之域", ["Windswept Hills"] = "风袭丘陵", ["Windswept Forest"] = "风袭森林",
+                ["Windswept Gravelly Hills"] = "风袭砾石丘陵", ["Stony Shore"] = "石岸", ["Beach"] = "海滩",
+                ["Snowy Beach"] = "积雪海滩", ["River"] = "河流", ["Frozen River"] = "冻河",
+                ["Ocean"] = "海洋", ["Warm Ocean"] = "温水海洋", ["Lukewarm Ocean"] = "温和海洋",
+                ["Cold Ocean"] = "冷水海洋", ["Frozen Ocean"] = "冻洋", ["Deep Ocean"] = "深海",
+                ["Mushroom Fields"] = "蘑菇岛", ["Snowy Slopes"] = "雪坡", ["Frozen Peaks"] = "冰封山峰",
+                ["Stony Peaks"] = "裸岩山峰", ["Jagged Peaks"] = "尖峭山峰",
+                ["Old Growth Pine Taiga"] = "原始松木针叶林", ["Old Growth Spruce Taiga"] = "原始云杉针叶林",
+                // 结构
+                ["Village"] = "村庄", ["Pillager Outpost"] = "掠夺者前哨站", ["Desert Pyramid"] = "沙漠神殿",
+                ["Jungle Temple"] = "丛林神庙", ["Witch Hut"] = "女巫小屋", ["Igloo"] = "雪屋",
+                ["Ocean Monument"] = "海底神殿", ["Woodland Mansion"] = "林地府邸", ["Ruined Portal"] = "废弃传送门",
+                ["Ancient City"] = "远古城市", ["Trail Ruins"] = "古迹废墟", ["Trial Chamber"] = "试炼密室",
+                ["Stronghold"] = "要塞", ["Mineshaft"] = "废弃矿井", ["Nether Fortress"] = "下界要塞",
+                ["Bastion Remnant"] = "堡垒遗迹", ["Nether Fossil"] = "下界化石", ["End City"] = "末地城",
+            };
+            var json = System.Text.Json.JsonSerializer.Serialize(dict);
+            return
+                "(() => {" +
+                "const dict = " + json + ";" +
+                "if(window.__hmLangTimer){clearInterval(window.__hmLangTimer);window.__hmLangTimer=0;}" +
+                "const walk=(root)=>{const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);" +
+                "let n;while((n=w.nextNode())){const t=n.nodeValue;if(!t)continue;const k=t.trim();" +
+                "const v=dict[k];if(v){n.nodeValue=t.replace(k,v);}}};"
+                 +
+                "const run=()=>{try{walk(document.body);}catch(e){}};" +
+                "run();window.__hmLangTimer=setInterval(run,1200);" +
+                "})();";
+        }
     }
 
     private HmStructures.Entry[] CurrentStructures => _dim switch
@@ -83,6 +242,7 @@ public partial class SeedMapTool : UserControl
         RbNether.Visibility = dimVisible;
         RbEnd.Visibility = dimVisible;
         SidePanel.Visibility = SeedMapHost.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+        if (_mini || _immersive) ApplyChrome(); // v0.20.8：小窗 / 沉浸模式下保持折叠
         TxtLegend.Text = (string?)(_biomeMode
             ? TryFindResource("S.Tool.BiomeLegend")
             : TryFindResource("S.Tool.SeedLegend")) ?? "";
@@ -773,7 +933,8 @@ public partial class SeedMapTool : UserControl
                 {
                     if (IsMirrorPage())
                     {
-                        if (!e.IsSuccess) NavigateBuiltinExplorer();
+                        if (e.IsSuccess) ApplyWebLang(); // v0.20.8：镜像页按设置注入汉化
+                        else NavigateBuiltinExplorer();
                         return;
                     }
                     if (IsLocalExplorerPage())

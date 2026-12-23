@@ -797,7 +797,20 @@
     <sys:String x:Key="S.Tool.YDeep">深处 (0)</sys:String>
     <sys:String x:Key="S.Tool.SlimeHint">输入世界种子（游戏内 /seed 输出的数字），整片预览史莱姆区块分布（绿=史莱姆区块），并推荐连片全绿的中心作挂机塔位置。史莱姆区块按原版算法判定，与游戏内实际生成一致（主世界、非超平坦）。</sys:String>
     <sys:String x:Key="S.Tool.SeedPlaceholder">世界种子（/seed 输出的数字）</sys:String>
-    <sys:String x:Key="S.Tool.RangePlaceholder">半径（区块，≤64）</sys:String>
+    <sys:String x:Key="S.Tool.RangePlaceholder">半径（区块）</sys:String>
+    <sys:String x:Key="S.Tool.RangeTip">生成半径（区块，≤64）</sys:String>
+    <sys:String x:Key="S.Tool.MiniModeTip">小窗模式：收起侧栏 / 模式行 / 图例，缩小窗口挂机</sys:String>
+    <sys:String x:Key="S.Tool.ImmersiveTip">沉浸模式：只留地图（再点一次退出）</sys:String>
+    <sys:String x:Key="S.Tool.MiniToggleTip">超迷你窗口：只留计时器（再点还原）</sys:String>
+    <sys:String x:Key="S.Tool.SeedSettingsTip">种子地图设置</sys:String>
+    <sys:String x:Key="S.Tool.SeedWebLang">网页探索器界面语言</sys:String>
+    <sys:String x:Key="S.Tool.SeedWebLangAuto">跟随站点（英文原版）</sys:String>
+    <sys:String x:Key="S.Tool.SeedWebLangZh">中文（注入汉化词表）</sys:String>
+    <sys:String x:Key="S.Tool.SeedWebLangEn">English</sys:String>
+    <sys:String x:Key="S.Tool.SeedWebDefault">打开工具时默认进入网页探索器</sys:String>
+    <sys:String x:Key="S.Tool.MiniToggle">迷你</sys:String>
+    <sys:String x:Key="S.Tool.ManualTitle">使用手册</sys:String>
+    <sys:String x:Key="S.Tool.ManualHint">从下载安装到整合包、联机、排错 —— 内置完整离线手册，无需联网即可查阅</sys:String>
     <sys:String x:Key="S.Tool.Generate">生成地图</sys:String>
     <sys:String x:Key="S.Tool.InvalidSeed">种子无效：请输入 64 位整数（/seed 输出的数字，可为负）</sys:String>
     <sys:String x:Key="S.Tool.Stats">史莱姆区块 {0} 个 / 共 {1} 个（{2}%）</sys:String>
@@ -809,7 +822,7 @@
     <sys:String x:Key="S.Tool.SeedLegend">拖动平移 · 滚轮缩放 · 光标显示区块/方块坐标 · 绿=史莱姆区块，黄=最佳挂机点</sys:String>
     <!-- v0.16.14 世界探索器（生物群系地图模式） -->
     <sys:String x:Key="S.Tool.SlimeMode">史莱姆区块</sys:String>
-    <sys:String x:Key="S.Tool.BiomeMode">生物群系地图（世界探索器）</sys:String>
+    <sys:String x:Key="S.Tool.BiomeMode">生物群系</sys:String>
     <sys:String x:Key="S.Tool.McVersion">MC 版本</sys:String>
     <sys:String x:Key="S.Tool.BiomeLegend">拖动平移 · 滚轮缩放 · 色块=生物群系 · 圆点=结构（红=村庄 橙=沙漠神殿 蓝=前哨 黄=海底神庙 紫=远古城市 青=试炼密室）</sys:String>
     <sys:String x:Key="S.Tool.BiomePos">区块 ({0}, {1}) · 方块 ({2}, {3}) · 生物群系：{4}</sys:String>

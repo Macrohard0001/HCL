@@ -188,6 +188,19 @@
                                    TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
+
+                <!-- v0.20.8：使用手册（内置离线文档） -->
+                <Border x:Name="EntryManual" Style="{DynamicResource HmCardAction}" Margin="0,0,8,8" Cursor="Hand"
+                        MouseLeftButtonDown="OpenManual_Click">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <ui:SymbolIcon Symbol="Book20" FontSize="18" Margin="0,0,8,0" />
+                            <TextBlock Text="{DynamicResource S.Tool.ManualTitle}" Style="{StaticResource HmSectionTitle}" />
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource S.Tool.ManualHint}" Style="{StaticResource HmHint}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
             </UniformGrid>
         </StackPanel>
     </ScrollViewer>

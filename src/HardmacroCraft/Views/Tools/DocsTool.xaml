@@ -1,0 +1,17 @@
+<!--
+    v0.20.8：使用手册（独立窗口）—— 内置离线手册查看器：
+    手册文档打包在 Assets/Web/Manual/（构建期抓取），WebView2 经虚拟域名 hcl.web 加载，
+    无需联网；左侧章节导航 + 关键词过滤，章节间相对链接可跳转。
+-->
+<UserControl x:Class="HardmacroCraft.Views.Tools.DocsTool"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <Grid>
+        <wv2:WebView2 x:Name="WvDocs"
+                      xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf" />
+        <TextBlock x:Name="TxtDocsFallback" Style="{StaticResource HmHint}" TextWrapping="Wrap"
+                   Margin="24" VerticalAlignment="Center" TextAlignment="Center" Visibility="Collapsed"
+                   Text="WebView2 运行时不可用，无法显示手册。请通过系统设置安装 WebView2 后重试。" />
+    </Grid>
+</UserControl>

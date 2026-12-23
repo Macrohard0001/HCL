@@ -24,6 +24,16 @@
         <Grid Margin="0,0,0,2">
             <TextBlock Text="{DynamicResource S.Tool.SpeedTitleShort}" Style="{StaticResource HmSectionTitle}"
                        Margin="0" VerticalAlignment="Center" />
+            <ui:Button x:Name="BtnMini" HorizontalAlignment="Right" Height="28" Padding="10,0" Margin="0,0,6,0"
+                       Appearance="Transparent" ToolTip="{DynamicResource S.Tool.MiniToggleTip}"
+                       Click="BtnMini_Click">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE738;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{DynamicResource S.Tool.MiniToggle}" Margin="6,0,0,0"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </ui:Button>
             <ui:Button x:Name="BtnPin" HorizontalAlignment="Right" Height="28" Padding="10,0"
                        Appearance="Transparent" ToolTip="{DynamicResource S.Tool.PinTip}"
                        Click="BtnPin_Click">
@@ -38,6 +48,7 @@
 
         <!-- ===== 计时器 ===== -->
         <TextBlock Text="{DynamicResource S.Tool.SpeedSpaceHint}" Style="{StaticResource Hint}"
+                   x:Name="TxtSpaceHint"
                    TextWrapping="Wrap" />
         <TextBlock x:Name="TxtTimer" Text="00:00.000" FontFamily="Consolas, Cascadia Mono, monospace"
                    FontSize="40" FontWeight="SemiBold" HorizontalAlignment="Left" Margin="0,0,0,6" />
@@ -54,6 +65,8 @@
                    TextWrapping="Wrap" FontFamily="Consolas, Cascadia Mono, monospace"
                    MaxHeight="64" />
 
+        <!-- v0.20.8：以下分区在超迷你模式下整体收起（只留计时器 + 圈数） -->
+        <StackPanel x:Name="SpeedSections">
         <!-- ===== 传送门坐标换算 ===== -->
         <TextBlock Text="{DynamicResource S.Tool.PortalTitle}" Style="{StaticResource SectionTitle}" />
         <TextBlock Text="{DynamicResource S.Tool.PortalHint}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
@@ -115,5 +128,6 @@
         </StackPanel>
         <TextBlock x:Name="TxtCountAdvice" Style="{StaticResource Hint}" Margin="0,2,0,0"
                    TextWrapping="Wrap" />
+        </StackPanel>
     </StackPanel>
 </UserControl>

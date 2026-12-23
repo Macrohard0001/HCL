@@ -797,7 +797,20 @@
     <sys:String x:Key="S.Tool.YDeep">Deep (0)</sys:String>
     <sys:String x:Key="S.Tool.SlimeHint">Enter your world seed (the number from /seed) to preview slime chunk distribution (green = slime chunk) and get a connected all-green center recommended for your farm. Chunks are checked with the vanilla algorithm — matches in-game spawning (Overworld, non-superflat).</sys:String>
     <sys:String x:Key="S.Tool.SeedPlaceholder">World seed (number from /seed)</sys:String>
-    <sys:String x:Key="S.Tool.RangePlaceholder">Radius (chunks, ≤64)</sys:String>
+    <sys:String x:Key="S.Tool.RangePlaceholder">Radius (chunks)</sys:String>
+    <sys:String x:Key="S.Tool.RangeTip">Generate radius (chunks, ≤64)</sys:String>
+    <sys:String x:Key="S.Tool.MiniModeTip">Mini window: collapse sidebar / mode bar / legend for AFK</sys:String>
+    <sys:String x:Key="S.Tool.ImmersiveTip">Immersive mode: map only (click again to exit)</sys:String>
+    <sys:String x:Key="S.Tool.MiniToggleTip">Ultra-mini window: timer only (click again to restore)</sys:String>
+    <sys:String x:Key="S.Tool.SeedSettingsTip">Seed map settings</sys:String>
+    <sys:String x:Key="S.Tool.SeedWebLang">Web explorer UI language</sys:String>
+    <sys:String x:Key="S.Tool.SeedWebLangAuto">Follow site (English)</sys:String>
+    <sys:String x:Key="S.Tool.SeedWebLangZh">Chinese (injected dictionary)</sys:String>
+    <sys:String x:Key="S.Tool.SeedWebLangEn">English</sys:String>
+    <sys:String x:Key="S.Tool.SeedWebDefault">Enter web explorer by default when opening the tool</sys:String>
+    <sys:String x:Key="S.Tool.MiniToggle">Mini</sys:String>
+    <sys:String x:Key="S.Tool.ManualTitle">User manual</sys:String>
+    <sys:String x:Key="S.Tool.ManualHint">From setup to modpacks, multiplayer and troubleshooting — full offline manual built in</sys:String>
     <sys:String x:Key="S.Tool.Generate">Generate map</sys:String>
     <sys:String x:Key="S.Tool.InvalidSeed">Invalid seed: enter a 64-bit integer (from /seed, may be negative)</sys:String>
     <sys:String x:Key="S.Tool.Stats">{0} slime chunks / {1} total ({2}%)</sys:String>

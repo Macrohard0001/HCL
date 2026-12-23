@@ -4218,7 +4218,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号 ≥ 0.16.13（当前 0.20.7）", csproj43.Contains("<Version>0.20.7</Version>"));
+    Check("版本号 ≥ 0.16.13（当前 0.20.8）", csproj43.Contains("<Version>0.20.8</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4534,7 +4534,7 @@ try
 {
     // ① 版本号
     var csproj51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.20.7", csproj51.Contains("<Version>0.20.7</Version>"));
+    Check("版本号升至 0.20.8", csproj51.Contains("<Version>0.20.8</Version>"));
 
     // ② AppSettings.Material 默认 mica + 往返
     Check("51.2 Material 默认 mica", AppSettings.Instance.Material == "mica");
