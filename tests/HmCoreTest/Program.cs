@@ -6,6 +6,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using HardmacroCraft.Services;
 
 var pass = 0; var fail = 0; var skip = 0;
@@ -3203,6 +3204,53 @@ try
     Check("看门狗：自定义超时", LauncherService.IsStalled(now - 5_000, now, 4_000));
 
     // 34.4 v0.20.6 内存口径：专用工作集改由 PSAPI EX2 直接给出
+    // v0.20.9：XAML 枚举值防回归 —— Appearance / Symbol 写错值会在 InitializeComponent
+    // 运行时才炸（XamlParseException），编译期不报错（用户实测种子地图打不开的根因）
+    {
+        var dllPath = FindWpfUiDll();
+        // 与 RepoFile 同款逐级上溯，但针对目录（src/HardmacroCraft 目录存在才命中）
+        var probe = AppContext.BaseDirectory;
+        string? repoRoot = null;
+        for (var i = 0; i < 8 && probe is not null; i++, probe = Path.GetDirectoryName(probe))
+            if (Directory.Exists(Path.Combine(probe, "src", "HardmacroCraft")))
+            {
+                repoRoot = probe;
+                break;
+            }
+        if (repoRoot is null)
+            Skip("34.4 XAML 枚举扫描", "未定位到源码根目录，跳过");
+        else if (dllPath is null)
+            Skip("34.4 XAML 枚举扫描", "未找到 Wpf.Ui.dll，跳过");
+        else
+        {
+            var dllStrings = File.ReadAllText(dllPath, System.Text.Encoding.Latin1);
+            var badAppearance = new List<string>();
+            var badSymbol = new List<string>();
+            foreach (var f in Directory.EnumerateFiles(
+                Path.Combine(repoRoot, "src", "HardmacroCraft"), "*.xaml", SearchOption.AllDirectories))
+            {
+                var t = File.ReadAllText(f);
+                foreach (var m in Regex.Matches(t, "Appearance=\"(\\w+)\"").Cast<Match>())
+                    if (!dllStrings.Contains(m.Groups[1].Value))
+                        badAppearance.Add($"{Path.GetFileName(f)}:{m.Groups[1].Value}");
+                foreach (var m in Regex.Matches(t, "Symbol=\"(\\w+)\"").Cast<Match>())
+                    if (!dllStrings.Contains(m.Groups[1].Value))
+                        badSymbol.Add($"{Path.GetFileName(f)}:{m.Groups[1].Value}");
+            }
+            Check("34.4 XAML Appearance 枚举全部合法", badAppearance.Count == 0,
+                string.Join(",", badAppearance));
+            Check("34.4 XAML Symbol 枚举全部合法", badSymbol.Count == 0,
+                string.Join(",", badSymbol));
+        }
+
+        static string? FindWpfUiDll()
+        {
+            var nuget = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                ".nuget", "packages", "wpf-ui", "4.3.0", "lib");
+            if (!Directory.Exists(nuget)) return null;
+            return Directory.EnumerateFiles(nuget, "Wpf.Ui.dll", SearchOption.AllDirectories).FirstOrDefault();
+        }
+    }
     var memCs = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "Services", "MemoryManager.cs")));
     Check("内存口径：读取 PROCESS_MEMORY_COUNTERS_EX2.PrivateWorkingSetSize",
         memCs.Contains("PROCESS_MEMORY_COUNTERS_EX2") && memCs.Contains("PrivateWorkingSetSize")
@@ -4218,7 +4266,7 @@ try
 
     // —— 版本号 ——
     var csproj43 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号 ≥ 0.16.13（当前 0.20.8）", csproj43.Contains("<Version>0.20.8</Version>"));
+    Check("版本号 ≥ 0.16.13（当前 0.20.9）", csproj43.Contains("<Version>0.20.9</Version>"));
 }
 catch (Exception ex) { Check("第 43 节 v0.16.13（皮肤头像管线 + 原生触摸）", false, ex.Message); }
 
@@ -4534,7 +4582,7 @@ try
 {
     // ① 版本号
     var csproj51 = File.ReadAllText(RepoFile(Path.Combine("src", "HardmacroCraft", "HardmacroCraft.csproj")));
-    Check("版本号升至 0.20.8", csproj51.Contains("<Version>0.20.8</Version>"));
+    Check("版本号升至 0.20.9", csproj51.Contains("<Version>0.20.9</Version>"));
 
     // ② AppSettings.Material 默认 mica + 往返
     Check("51.2 Material 默认 mica", AppSettings.Instance.Material == "mica");

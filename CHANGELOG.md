@@ -2,6 +2,14 @@
 
 所有 notable 变更记录于此。格式参照 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化。
 
+## v0.20.9
+
+**种子地图打不开崩溃修复（v0.20.8 回归）**
+
+- 修复种子地图工具打开即崩（`XamlParseException`）：悬浮按钮误用了 Wpf.Ui 不存在的 `Appearance="Transient"`（正确值为 `Transparent`）与不存在的 `SymbolRegular.FullScreen24` 图标（改为 `ArrowMaximize24`）——这两类枚举字符串编译期不校验、运行时 InitializeComponent 才抛异常。
+- 防回归：回归测试新增「全部 XAML 的 Appearance / Symbol 枚举值与 Wpf.Ui 程序集比对」两项检查，此类错误今后在测试阶段即被拦截。
+- 回归：980 通过 / 0 失败。
+
 ## v0.20.8
 
 **种子地图 UI 重整：小窗 / 沉浸模式 + 种子地图设置 + 网页版汉化开关 + 速通工具箱超迷你窗口**
