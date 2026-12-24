@@ -70,7 +70,12 @@ public static class VersionSettingsStore
 
     public static string StoreDir => Path.Combine(AppSettings.ConfigDir, "versions");
 
-    private static string FilePath(string version) => Path.Combine(StoreDir, version + ".json");
+    private static string FilePath(string version)
+    {
+        // 版本名来自目录 / 版本 json，可能含路径分隔符或穿越片段：净化后再拼路径
+        var safe = string.Concat(version.Where(c => !Path.GetInvalidFileNameChars().Contains(c)));
+        return Path.Combine(StoreDir, safe + ".json");
+    }
 
     /// <summary>读取版本设置（不存在 / 损坏返回 null）。</summary>
     public static VersionSettings? Get(string? version)
@@ -119,7 +124,9 @@ public static class VersionSettingsStore
     {
         var vs = Get(version);
         var auto = vs?.MemoryAuto ?? global.MemoryAuto;
-        var mb = auto ? (int)SystemInfo.RecommendedMemoryMb() : (vs?.MemoryMb ?? global.MemoryMb);
+        var mb = auto
+            ? (int)SystemInfo.RecommendedMemoryMb()
+            : vs?.MemoryMb > 0 ? vs.MemoryMb : global.MemoryMb;
         return (mb, auto);
     }
 }

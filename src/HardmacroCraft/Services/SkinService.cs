@@ -47,11 +47,27 @@ public static class SkinService
     {
         if (string.IsNullOrWhiteSpace(apiRoot) || string.IsNullOrWhiteSpace(uuid)) return null;
         var root = apiRoot.TrimEnd('/');
-        var url = $"{root}/profiles/{uuid}";
-        using var resp = await http.GetAsync(url);
-        if (!resp.IsSuccessStatusCode) return null;
-        var json = await resp.Content.ReadAsStringAsync();
-        return ExtractSkinUrl(json);
+        // 标准 Yggdrasil 路径（authlib-injector 规范 / LittleSkin 等验证站唯一实现）：
+        // GET {API Root}/sessionserver/session/minecraft/profile/{uuid}（uuid 不带连字符）
+        var standard = await TryGetSkinUrlAsync(
+            $"{root}/sessionserver/session/minecraft/profile/{uuid.Replace("-", "")}", http);
+        if (standard != null) return standard;
+        // 旧版 / 非标准实现兜底：{API Root}/profiles/{uuid}
+        return await TryGetSkinUrlAsync($"{root}/profiles/{uuid}", http);
+    }
+
+    private static async Task<string?> TryGetSkinUrlAsync(string url, HttpClient http)
+    {
+        try
+        {
+            using var resp = await http.GetAsync(url);
+            if (!resp.IsSuccessStatusCode) return null;
+            return ExtractSkinUrl(await resp.Content.ReadAsStringAsync());
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>从 profile json（Mojang / Yggdrasil 通用格式）提取 SKIN url。</summary>

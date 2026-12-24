@@ -28,8 +28,20 @@ public class LauncherService : IDisposable
     /// </summary>
     private static readonly SemaphoreSlim InstallGate = new(1, 1);
 
-    /// <summary>v0.1.1：应用当前版本号（上报 / 校验缓存戳共用，改版本只改这一处）。</summary>
-    public const string LauncherVersion = "0.16.11";
+    /// <summary>v0.1.1：应用当前版本号（上报 / 校验缓存戳共用，改版本只改这一处）。
+    /// 从程序集版本读取（与 csproj &lt;Version&gt; 同源），避免常量忘记随版本号更新
+    /// 导致「检查更新」把当前版本误判为旧版、诊断报告版本号过期。</summary>
+    public static string LauncherVersion { get; } = ResolveLauncherVersion();
+
+    private static string ResolveLauncherVersion()
+    {
+        var asm = typeof(LauncherService).Assembly;
+        var info = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var clean = VersionInfo.CleanDisplayVersion(info);
+        if (!string.IsNullOrWhiteSpace(clean)) return clean;
+        var v = asm.GetName().Version;
+        return v != null ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0";
+    }
 
     private static async Task<T> RunInInstallGateAsync<T>(Func<Task<T>> work)
         => await RunInInstallGateAsync(CancellationToken.None, work);
@@ -98,9 +110,18 @@ public class LauncherService : IDisposable
             };
             using var p = System.Diagnostics.Process.Start(psi);
             if (p is null) { onLog?.Invoke($"[{tag}] 命令未能启动: {command}"); return; }
+            // 先异步读走 stdout / stderr：子进程输出超过管道缓冲区（约 4KB）时，
+            // 若先 WaitForExit 再读会互相阻塞，导致命令被误判为「60 秒超时」
+            var outTask = p.StandardOutput.ReadToEndAsync();
+            var errTask = p.StandardError.ReadToEndAsync();
             var exited = p.WaitForExit(60_000);
-            var output = p.StandardOutput.ReadToEnd().Trim();
-            var errOut = p.StandardError.ReadToEnd().Trim();
+            if (!exited)
+            {
+                try { p.Kill(entireProcessTree: true); } catch { /* 进程可能已退出 */ }
+            }
+            Task.WaitAll(new Task[] { outTask, errTask }, 5000);
+            var output = outTask.IsCompletedSuccessfully ? outTask.Result.Trim() : "";
+            var errOut = errTask.IsCompletedSuccessfully ? errTask.Result.Trim() : "";
             onLog?.Invoke($"[{tag}] 命令{(exited ? "" : "（60 秒超时）")}执行{(exited ? $"完成，退出码 {p.ExitCode}" : "")}: {command}");
             if (output.Length > 0) onLog?.Invoke($"[{tag}] 输出: {output[..Math.Min(output.Length, 400)]}");
             if (errOut.Length > 0) onLog?.Invoke($"[{tag}] 错误输出: {errOut[..Math.Min(errOut.Length, 400)]}");
@@ -144,8 +165,8 @@ public class LauncherService : IDisposable
         // v0.15.2：并行度上调（64 线程 → 16 并行，8–32 钳制），配合镜像连接池放宽
         //（SocketsHttpHandler MaxConnectionsPerServer=128），对齐 PCL 的多连接下载吞吐。
         var parallel = Math.Clamp(AppSettings.Instance.DownloadThreads / 4, 8, 32);
-        parameters.GameInstaller = new CmlLib.Core.Installers.ParallelGameInstaller(
-            parallel, parallel, 64, http ?? Http);
+        parameters.GameInstaller = new DedupGameInstaller(new CmlLib.Core.Installers.ParallelGameInstaller(
+            parallel, parallel, 64, http ?? Http));
         // v0.15.2：分目录版本发现（对齐 PCL 版本管理）—— CmlLib 的本地扫描只有
         // versions/{id}/{id}.json 一层；PCL 支持 versions/{目录}/{id}/{id}.json 分目录管理。
         // 自定义 NestedVersionLoader 扫第二层，与 V2（远端清单 + 一层本地）合并。
@@ -156,6 +177,27 @@ public class LauncherService : IDisposable
             v2Loader,
         };
         return new MinecraftLauncher(parameters);
+    }
+
+    /// <summary>
+    /// 安装文件去重包装：旧版资源索引（pre-1.6 / legacy）里同一 hash 会被多个资源名引用，
+    /// CmlLib 会生成多条目标路径相同的 GameFile 并并发下载 —— Windows 上同一文件被两个
+    /// 下载任务同时打开会报「being used by another process」导致安装失败。按目标路径去重后
+    /// 再交给并行安装器（保留首条，其 UpdateTask 一并保留）。
+    /// </summary>
+    private sealed class DedupGameInstaller : CmlLib.Core.Installers.IGameInstaller
+    {
+        private readonly CmlLib.Core.Installers.IGameInstaller _inner;
+        public DedupGameInstaller(CmlLib.Core.Installers.IGameInstaller inner) => _inner = inner;
+
+        public ValueTask Install(IEnumerable<CmlLib.Core.Files.GameFile> files,
+            IProgress<CmlLib.Core.Installers.InstallerProgressChangedEventArgs>? fileProgress,
+            IProgress<CmlLib.Core.ByteProgress>? byteProgress, CancellationToken cancellationToken)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var unique = files.Where(f => string.IsNullOrEmpty(f.Path) || seen.Add(f.Path)).ToList();
+            return _inner.Install(unique, fileProgress, byteProgress, cancellationToken);
+        }
     }
 
     /// <summary>
@@ -633,14 +675,15 @@ public class LauncherService : IDisposable
         }
     }
 
-    public async Task FabricInstallAsync(string mcVersion, string? loaderVersion, CancellationToken ct = default)
-    {
-        var ins = new CmlLib.Core.ModLoaders.FabricMC.FabricInstaller(Http);
-        if (loaderVersion == null)
-            await ins.Install(mcVersion, new MinecraftPath(RootPath));
-        else
-            await ins.Install(mcVersion, loaderVersion, new MinecraftPath(RootPath));
-    }
+    public Task FabricInstallAsync(string mcVersion, string? loaderVersion, CancellationToken ct = default)
+        => RunInInstallGateAsync(ct, async () =>
+        {
+            var ins = new CmlLib.Core.ModLoaders.FabricMC.FabricInstaller(Http);
+            if (loaderVersion == null)
+                await ins.Install(mcVersion, new MinecraftPath(RootPath));
+            else
+                await ins.Install(mcVersion, loaderVersion, new MinecraftPath(RootPath));
+        });
 
     public async Task<string[]> FabricLoadersAsync(string mcVersion)
     {
@@ -648,14 +691,15 @@ public class LauncherService : IDisposable
         return loaders.Select(l => l.Version).ToArray();
     }
 
-    public async Task QuiltInstallAsync(string mcVersion, string? loaderVersion, CancellationToken ct = default)
-    {
-        var ins = new CmlLib.Core.ModLoaders.QuiltMC.QuiltInstaller(Http);
-        if (loaderVersion == null)
-            await ins.Install(mcVersion, new MinecraftPath(RootPath));
-        else
-            await ins.Install(mcVersion, loaderVersion, new MinecraftPath(RootPath));
-    }
+    public Task QuiltInstallAsync(string mcVersion, string? loaderVersion, CancellationToken ct = default)
+        => RunInInstallGateAsync(ct, async () =>
+        {
+            var ins = new CmlLib.Core.ModLoaders.QuiltMC.QuiltInstaller(Http);
+            if (loaderVersion == null)
+                await ins.Install(mcVersion, new MinecraftPath(RootPath));
+            else
+                await ins.Install(mcVersion, loaderVersion, new MinecraftPath(RootPath));
+        });
 
     public async Task<string[]> QuiltLoadersAsync(string mcVersion)
     {
@@ -680,26 +724,27 @@ public class LauncherService : IDisposable
             .ToArray();
     }
 
-    public async Task LegacyFabricInstallAsync(string mcVersion, string? loaderVersion, CancellationToken ct = default)
-    {
-        // 无指定版本时取 API 返回的第一个（最新）
-        if (loaderVersion == null)
+    public Task LegacyFabricInstallAsync(string mcVersion, string? loaderVersion, CancellationToken ct = default)
+        => RunInInstallGateAsync(ct, async () =>
         {
-            var list = await LegacyFabricLoadersAsync(mcVersion);
-            loaderVersion = list.FirstOrDefault()
-                ?? throw new Exception($"Legacy Fabric 没有 {mcVersion} 可用的加载器版本。");
-        }
-        using var http = HttpForMeta;
-        var profile = await http.GetStringAsync(
-            $"{LegacyFabricMeta}/versions/loader/{Uri.EscapeDataString(mcVersion)}/{Uri.EscapeDataString(loaderVersion)}/profile/json");
-        // profile 为继承原版的完整版本 JSON（inheritsFrom = mcVersion），落盘后走常规安装补全库
-        var id = $"legacy-fabric-{loaderVersion}-{mcVersion}";
-        var dir = Path.Combine(RootPath, "versions", id);
-        Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, id + ".json"), profile);
-        // 本方法已在安装闸门内（装载器弹窗统一过闸），这里必须走不带闸的核心实现
-        await InstallCoreAsync(id, null, null, ct);
-    }
+            // 无指定版本时取 API 返回的第一个（最新）
+            if (loaderVersion == null)
+            {
+                var list = await LegacyFabricLoadersAsync(mcVersion);
+                loaderVersion = list.FirstOrDefault()
+                    ?? throw new Exception($"Legacy Fabric 没有 {mcVersion} 可用的加载器版本。");
+            }
+            using var http = HttpForMeta;
+            var profile = await http.GetStringAsync(
+                $"{LegacyFabricMeta}/versions/loader/{Uri.EscapeDataString(mcVersion)}/{Uri.EscapeDataString(loaderVersion)}/profile/json");
+            // profile 为继承原版的完整版本 JSON（inheritsFrom = mcVersion），落盘后走常规安装补全库
+            var id = $"legacy-fabric-{loaderVersion}-{mcVersion}";
+            var dir = Path.Combine(RootPath, "versions", id);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, id + ".json"), profile);
+            // 本方法已持有安装闸门，这里必须走不带闸的核心实现（避免嵌套死锁）
+            await InstallCoreAsync(id, null, null, ct);
+        });
 
     // ---------- LiteLoader（冷门装载器：1.5 - 1.12 时代的 Mod 加载器） ----------
     public async Task<string[]> LiteLoaderVersionsAsync(string mcVersion)
@@ -711,19 +756,20 @@ public class LauncherService : IDisposable
             .ToArray();
     }
 
-    public async Task LiteLoaderInstallAsync(string mcVersion, string? loaderVersion, CancellationToken ct = default)
-    {
-        var ins = new CmlLib.Core.ModLoaders.LiteLoader.LiteLoaderInstaller(Http);
-        var loaders = (await ins.GetAllLiteLoaders()).Where(l => l.BaseVersion == mcVersion).ToArray();
-        var loader = loaderVersion == null
-            ? loaders.LastOrDefault()
-            : loaders.FirstOrDefault(l => l.Version == loaderVersion)
-                ?? throw new Exception($"LiteLoader {loaderVersion} 不适用于 {mcVersion}。");
-        if (loader == null)
-            throw new Exception($"LiteLoader 没有 {mcVersion} 可用的版本。");
-        var baseVersion = await Launcher.GetVersionAsync(mcVersion);
-        await ins.Install(loader, baseVersion, new MinecraftPath(RootPath));
-    }
+    public Task LiteLoaderInstallAsync(string mcVersion, string? loaderVersion, CancellationToken ct = default)
+        => RunInInstallGateAsync(ct, async () =>
+        {
+            var ins = new CmlLib.Core.ModLoaders.LiteLoader.LiteLoaderInstaller(Http);
+            var loaders = (await ins.GetAllLiteLoaders()).Where(l => l.BaseVersion == mcVersion).ToArray();
+            var loader = loaderVersion == null
+                ? loaders.LastOrDefault()
+                : loaders.FirstOrDefault(l => l.Version == loaderVersion)
+                    ?? throw new Exception($"LiteLoader {loaderVersion} 不适用于 {mcVersion}。");
+            if (loader == null)
+                throw new Exception($"LiteLoader 没有 {mcVersion} 可用的版本。");
+            var baseVersion = await Launcher.GetVersionAsync(mcVersion);
+            await ins.Install(loader, baseVersion, new MinecraftPath(RootPath));
+        });
 
     /// <summary>
     /// Forge 镜像（BMCLAPI）：版本列表 JSON 解析与安装器直链构造。
@@ -1041,7 +1087,11 @@ public class LauncherService : IDisposable
                         localYg = LocalYggdrasilService.Start(session.Username, session.UUID,
                             offlineSkinPath, offlineSkinModel);
                         var jarYg = await Services.AuthlibService.EnsureAgentJarAsync(AppSettings.ConfigDir, Http, onLog);
-                        option.ExtraJvmArguments = new[] { new CmlLib.Core.ProcessBuilder.MArgument($"-javaagent:{jarYg}={localYg.ApiRoot}") };
+                        // 追加而不是覆盖：保留前面已注入的 JVM 优化 / 自定义参数（此前直接赋值会把它们全部丢掉）
+                        var ygArgs = new List<CmlLib.Core.ProcessBuilder.MArgument>(
+                            option.ExtraJvmArguments ?? Array.Empty<CmlLib.Core.ProcessBuilder.MArgument>());
+                        ygArgs.Add(new CmlLib.Core.ProcessBuilder.MArgument($"-javaagent:{jarYg}={localYg.ApiRoot}"));
+                        option.ExtraJvmArguments = ygArgs.ToArray();
                         // 本地 Yggdrasil 方案参照 PCL SE 的实现思路（authlib-injector 白名单 127.0.0.1）
                         onLog?.Invoke($"[皮肤] 已启用本地皮肤服务（模型 {offlineSkinModel ?? "classic"}，纤细模型完整支持）：{localYg.ApiRoot}");
                     }
@@ -1053,6 +1103,9 @@ public class LauncherService : IDisposable
             }
             catch (Exception yex)
             {
+                // 服务已启动但后续步骤失败（如 authlib-injector 下载失败）：停掉服务并回退 jar 补丁
+                try { localYg?.Dispose(); } catch { }
+                localYg = null;
                 onLog?.Invoke("[皮肤] 本地皮肤服务启动失败，回退 jar 贴图补丁：" + yex.Message);
             }
         }
@@ -1093,16 +1146,26 @@ public class LauncherService : IDisposable
         onStage?.Invoke(3); // fix7：阶段回调 → 主页显示「正在启动游戏【3/3】」
         // v0.1.12 卡住修复：创建进程阶段每 30 秒输出一次心跳日志（拉取版本/库清单慢时
         // 用户能看到“仍在推进”而不是以为卡死），且取消令牌立即生效（不再无限干等）。
-        var createTask = Launcher.CreateProcessAsync(versionName, option).AsTask();
-        var swCreate = System.Diagnostics.Stopwatch.StartNew();
-        while (true)
+        System.Diagnostics.Process process;
+        try
         {
-            var done = await Task.WhenAny(createTask, Task.Delay(TimeSpan.FromSeconds(30), ct));
-            if (done == createTask) break;
-            if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
-            onLog?.Invoke($"[启动] 正在构建启动参数 / 校验环境（已等待 {swCreate.Elapsed.TotalSeconds:0} 秒；网络慢时会更久）...");
+            var createTask = Launcher.CreateProcessAsync(versionName, option).AsTask();
+            var swCreate = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+            {
+                var done = await Task.WhenAny(createTask, Task.Delay(TimeSpan.FromSeconds(30), ct));
+                if (done == createTask) break;
+                if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
+                onLog?.Invoke($"[启动] 正在构建启动参数 / 校验环境（已等待 {swCreate.Elapsed.TotalSeconds:0} 秒；网络慢时会更久）...");
+            }
+            process = await createTask; // 传播创建阶段的真实异常
         }
-        var process = await createTask; // 传播创建阶段的真实异常
+        catch
+        {
+            // 进程未创建成功：停掉本地皮肤服务，避免端口泄漏
+            try { localYg?.Dispose(); } catch { }
+            throw;
+        }
         var wrapper = new ProcessWrapper(process);
         // ===== v0.16.10：启动前自动备份存档（可选安全网；线程池执行，失败不阻断启动） =====
         if (AppSettings.Instance.AutoBackupSavesOnLaunch)
@@ -1163,7 +1226,16 @@ public class LauncherService : IDisposable
                 }
             };
         }
-        wrapper.StartWithEvents();
+        try
+        {
+            wrapper.StartWithEvents();
+        }
+        catch
+        {
+            // 进程启动失败：停掉本地皮肤服务，避免端口泄漏
+            try { localYg?.Dispose(); } catch { }
+            throw;
+        }
         return wrapper;
     }
 
@@ -1525,6 +1597,8 @@ public class LauncherService : IDisposable
         if (Directory.Exists(dst)) throw new IOException("目标版本名已存在: " + newName);
         Directory.Move(src, dst);
         PatchVersionFiles(dst, oldName, newName);
+        MigrateVersionMeta(oldName, newName, move: true);
+        VerifyStamp.Invalidate(root, oldName);
         if (AppSettings.Instance.LastVersion == oldName)
         {
             AppSettings.Instance.LastVersion = newName;
@@ -1549,6 +1623,34 @@ public class LauncherService : IDisposable
         foreach (var file in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
             File.Copy(file, file.Replace(src, dst), true);
         PatchVersionFiles(dst, oldName, newName);
+        MigrateVersionMeta(oldName, newName, move: false);
+    }
+
+    /// <summary>重命名 / 复制版本时迁移版本独立设置与最近启动记录（失败不影响版本操作）。</summary>
+    private static void MigrateVersionMeta(string oldName, string newName, bool move)
+    {
+        try
+        {
+            var vs = VersionSettingsStore.Get(oldName);
+            if (vs != null)
+            {
+                VersionSettingsStore.Save(newName, vs);
+                if (move) VersionSettingsStore.Delete(oldName);
+            }
+        }
+        catch { /* 设置迁移失败不影响版本改名 */ }
+        if (!move) return;
+        try
+        {
+            var recent = AppSettings.Instance.RecentVersions;
+            if (recent.RemoveAll(v => v == oldName) > 0)
+            {
+                recent.Insert(0, newName);
+                if (recent.Count > 6) recent.RemoveRange(6, recent.Count - 6);
+                AppSettings.Instance.Save();
+            }
+        }
+        catch { /* 最近启动记录迁移失败不影响版本改名 */ }
     }
 
     public void Dispose()

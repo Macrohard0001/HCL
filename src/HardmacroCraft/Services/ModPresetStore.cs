@@ -108,8 +108,10 @@ public static class ModPresetImport
 
     /// <summary>计算文件 SHA1（小写十六进制）。</summary>
     public static async Task<string> Sha1OfFileAsync(string file, CancellationToken ct = default)
-        => Convert.ToHexString(await System.Security.Cryptography.SHA1.HashDataAsync(
-            File.OpenRead(file), ct)).ToLowerInvariant();
+    {
+        await using var fs = File.OpenRead(file);
+        return Convert.ToHexString(await System.Security.Cryptography.SHA1.HashDataAsync(fs, ct)).ToLowerInvariant();
+    }
 
     /// <summary>
     /// 单个 jar → 预设条目（match 由调用方注入：SHA1 反查 Modrinth）。未命中返回 null。

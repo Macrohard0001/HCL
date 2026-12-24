@@ -562,6 +562,15 @@ function ensureOutBuf(cells) {
   }
   return genOut;
 }
+// 下界废弃传送门是独立结构类型（cubiomes Ruined_Portal_N=12，区域 25 区块 ≤1.17.1 / 40 区块 1.18+）；
+// 主世界 Ruined_Portal=11 恒为 40 区块区域
+function structType(s, dim) {
+  return s.key === "ruined_portal" && dim === -1 ? 12 : s.type;
+}
+function structRegionSize(s, mc, dim) {
+  if (s.key === "ruined_portal") return dim === -1 && mc <= MC_1_17_1 ? 25 : 40;
+  return s.rs(mc);
+}
 function structureAt(type, rx, rz) {
   const r = M.ccall("hm_structure_v", "number",
     ["number","number","number","number","number"], [genPtr, type, rx, rz, structOut, structOut + 4]);
@@ -740,7 +749,7 @@ function planStructures() {
     const th = structureZoom(s.key, state.world.dimension);
     const b = bpp();
     if (b > th.dot) continue;   // hidden at this zoom — drawing is gated in collect/draw, cache stays valid
-    const rs = s.rs(mc);
+    const rs = structRegionSize(s, mc, state.world.dimension);
     const cxChunks = b => Math.floor(b / 16 / rs);
     let rx0 = cxChunks(span.x0) - 1, rx1 = cxChunks(span.x1) + 1;
     let rz0 = cxChunks(span.z0) - 1, rz1 = cxChunks(span.z1) + 1;
@@ -755,7 +764,7 @@ function planStructures() {
     }
     const rows = [];
     for (let rx = rx0; rx < rx1; rx++) rows.push(rx);
-    entry.pending = { rect: [rx0, rz0, rx1, rz1], z0: rz0, z1: rz1, rows, rowIdx: 0, z: rz0, hits: [], epoch: worldEpoch, type: s.type };
+    entry.pending = { rect: [rx0, rz0, rx1, rz1], z0: rz0, z1: rz1, rows, rowIdx: 0, z: rz0, hits: [], epoch: worldEpoch, type: structType(s, state.world.dimension) };
     enumJobs.push(entry);
   }
 }
@@ -1788,8 +1797,10 @@ function startStructureFind() {
   if (!s || !s.dims.includes(state.world.dimension) || s.special) return;
   const ox = state.search.originX ?? Math.round(state.view.x);
   const oz = state.search.originZ ?? Math.round(state.view.z);
-  const cRegX = Math.floor(ox / 16 / s.rs(state.world.mc));
-  const cRegZ = Math.floor(oz / 16 / s.rs(state.world.mc));
+  const findRs = structRegionSize(s, state.world.mc, state.world.dimension);
+  const findType = structType(s, state.world.dimension);
+  const cRegX = Math.floor(ox / 16 / findRs);
+  const cRegZ = Math.floor(oz / 16 / findRs);
   findJob = {
     running: true, showRing: false, origin: { x: ox, z: oz }, radius: 0,
     r: 0, hits: [], page: 0, epoch: worldEpoch, struct: s,
@@ -1801,14 +1812,14 @@ function startStructureFind() {
           for (let rx = cRegX - this.r; rx <= cRegX + this.r; rx++) {
             const onRing = Math.max(Math.abs(rx - cRegX), Math.abs(rz - cRegZ)) === this.r;
             if (!onRing) continue;
-            const hit = structureAt(s.type, rx, rz);
+            const hit = structureAt(findType, rx, rz);
             if (hit) {
               const d = Math.hypot(hit.x - ox, hit.z - oz);
               this.hits.push({ ...hit, d });
             }
           }
         }
-        this.radius = this.r * s.rs(state.world.mc) * 16;
+        this.radius = this.r * findRs * 16;
         this.r++;
         render.ovDirty = true;
         if (performance.now() - t0 >= ENUM_TICK_MS) break;

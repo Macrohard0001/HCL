@@ -71,10 +71,15 @@ public partial class ModSetupPage : Page
         {
             var loader = VersionUpdateService.DetectLoader(srcDir);
             Log($"▶ {src}（{loader}）→ {target}：开始安装目标版本…");
-            if (loader == "fabric" || loader == "quilt")
+            if (loader == "fabric")
             {
-                // fabric/quilt：CmlLib 默认版本 id（fabric-loader-<v>-<mc>），由 FindInstalledTargetDir 按结尾匹配
+                // fabric：CmlLib 默认版本 id（fabric-loader-<v>-<mc>），由 FindInstalledTargetDir 按结尾匹配
                 await App.LauncherService.FabricInstallAsync(target, null);
+            }
+            else if (loader == "quilt")
+            {
+                // quilt：必须装 Quilt 加载器（此前误走 Fabric 安装，Quilt 版本更新后变成 Fabric 版本）
+                await App.LauncherService.QuiltInstallAsync(target, null);
             }
             else
             {
@@ -82,7 +87,7 @@ public partial class ModSetupPage : Page
                     Log("· forge 自动换装载器暂不支持：安装原版目标版本，mod 兼容性将逐个询问。");
                 await App.LauncherService.InstallAsync(target, null, null);
             }
-            var dstDir = VersionUpdateService.FindInstalledTargetDir(target, loader == "quilt" ? "fabric" : loader)
+            var dstDir = VersionUpdateService.FindInstalledTargetDir(target, loader)
                 ?? throw new InvalidOperationException($"安装完成但未找到目标版本目录（{target}）。");
             Log($"✓ 目标版本已安装：{Path.GetFileName(dstDir)}");
 
@@ -119,11 +124,11 @@ public partial class ModSetupPage : Page
                             loader is "fabric" or "quilt" ? "fabric" : null);
                         if (compat?.File != null)
                         {
-                            var dest = Path.Combine(dstMods, compat.Value.File.Filename);
+                            var dest = SafeFileName.Combine(dstMods, compat.Value.File.Filename);
                             if (!File.Exists(dest))
                             {
                                 Log($"▶ {fileName} → 更新为 {compat.Value.File.Filename}（{hit.Title}）");
-                                await App.Modrinth.DownloadAsync(compat.Value.File.Url, dest, null);
+                                await App.Modrinth.DownloadAsync(compat.Value.File.Url, dest, null, default, compat.Value.File.Size, compat.Value.File.Sha1);
                             }
                             else Log($"↷ {hit.Title} 已是最新（{compat.Value.File.Filename}）");
                             okUp++;
@@ -467,7 +472,8 @@ public partial class ModSetupPage : Page
         }
         catch (Exception ex)
         {
-            Log(App.Current.TryFindResource("S.Msu.ImportFailed") as string ?? "导入失败：" + ex.Message);
+            Log(string.Format(App.Current.TryFindResource("S.Msu.ImportFailed") as string
+                ?? "导入失败：{0}", ex.Message));
         }
         finally
         {
@@ -518,18 +524,18 @@ public partial class ModSetupPage : Page
                         DownloadTaskService.Instance.Update(task, done * 100.0 / total, $"{done}/{total} · {it.Title}（失败）");
                         continue;
                     }
-                    var dest = Path.Combine(dir, hit.Value.File.Filename);
+                    var dest = SafeFileName.Combine(dir, hit.Value.File.Filename);
                     if (File.Exists(dest))
                     {
-                        ModPresetStore.RecordInstalled(it, hit.Value.File.Filename);
+                        ModPresetStore.RecordInstalled(it, SafeFileName.Sanitize(hit.Value.File.Filename) ?? "");
                         skip++; done++;
                         Log($"↷ {it.Title} 已安装（{hit.Value.File.Filename}），跳过");
                         DownloadTaskService.Instance.Update(task, done * 100.0 / total, $"{done}/{total} · {it.Title}（已安装）");
                         continue;
                     }
                     Log($"▶ {it.Title} → {hit.Value.File.Filename}");
-                    await App.Modrinth.DownloadAsync(hit.Value.File.Url, dest, null, ct);
-                    ModPresetStore.RecordInstalled(it, hit.Value.File.Filename);
+                    await App.Modrinth.DownloadAsync(hit.Value.File.Url, dest, null, ct, hit.Value.File.Size, hit.Value.File.Sha1);
+                    ModPresetStore.RecordInstalled(it, SafeFileName.Sanitize(hit.Value.File.Filename) ?? "");
                     ok++; done++;
                     DownloadTaskService.Instance.Update(task, done * 100.0 / total, $"{done}/{total} · {it.Title}");
                 }
@@ -563,7 +569,8 @@ public partial class ModSetupPage : Page
         catch (Exception ex)
         {
             DownloadTaskService.Instance.Fail(task, ex.Message);
-            Log(App.Current.TryFindResource("S.Msu.ApplyFailed") as string ?? "一键配置失败：" + ex.Message);
+            Log(string.Format(App.Current.TryFindResource("S.Msu.ApplyFailed") as string
+                ?? "一键配置失败：{0}", ex.Message));
         }
         finally
         {
@@ -636,14 +643,15 @@ public partial class ModSetupPage : Page
                     try
                     {
                         var hit = await ResolveOneAsync(it, CancellationToken.None);
-                        if (hit?.File?.Filename != null && !names.Contains(hit.Value.File.Filename))
-                            names.Add(hit.Value.File.Filename);
+                        var remoteName = SafeFileName.Sanitize(hit?.File?.Filename);
+                        if (remoteName != null && !names.Contains(remoteName))
+                            names.Add(remoteName);
                     }
                     catch { /* 反查失败只用已记录文件名 */ }
 
                     foreach (var n in names)
                     {
-                        var path = Path.Combine(dir, n);
+                        var path = SafeFileName.Combine(dir, n);
                         if (!File.Exists(path)) continue;
                         // 设置 → 一键配置：移除前备份（默认开）；备份失败不中断删除
                         if (AppSettings.Instance.ModSetupBackup)
@@ -651,7 +659,7 @@ public partial class ModSetupPage : Page
                             try
                             {
                                 Directory.CreateDirectory(backupRoot);
-                                File.Copy(path, Path.Combine(backupRoot, n), overwrite: true);
+                                File.Copy(path, SafeFileName.Combine(backupRoot, n), overwrite: true);
                             }
                             catch { /* 备份失败（磁盘满等）仍继续删除；PCL 同款不中断 */ }
                         }
@@ -677,7 +685,8 @@ public partial class ModSetupPage : Page
         catch (Exception ex)
         {
             DownloadTaskService.Instance.Fail(task, ex.Message);
-            Log(App.Current.TryFindResource("S.Msu.RemoveFailed") as string ?? "移除失败：" + ex.Message);
+            Log(string.Format(App.Current.TryFindResource("S.Msu.RemoveFailed") as string
+                ?? "移除失败：{0}", ex.Message));
         }
         finally
         {
@@ -697,10 +706,11 @@ public partial class ModSetupPage : Page
             _selected.Name);
         if (string.IsNullOrWhiteSpace(newName) || newName.Trim() == _selected.Name) return;
         var oldName = _selected.Name;
-        _selected.Name = newName.Trim();
-        ModPresetStore.Upsert(_presets, newName.Trim(), _selected.Items);
-        _presets.RemoveAll(p => p.Name == oldName && !ReferenceEquals(p, _selected));
-        // Upsert 已插入新对象；保持引用一致：直接以名字定位
+        var items = _selected.Items;
+        // 先移除旧条目再 Upsert（此前先改名再按旧名移除，旧对象留在列表里造成重名重复项）
+        _presets.RemoveAll(p => ReferenceEquals(p, _selected)
+            || string.Equals(p.Name, oldName, StringComparison.OrdinalIgnoreCase));
+        ModPresetStore.Upsert(_presets, newName.Trim(), items);
         _selected = _presets.FirstOrDefault(p => p.Name == newName.Trim());
         ModPresetStore.Save(ModPresetStore.PresetsPath, _presets);
         RebuildPresetList();

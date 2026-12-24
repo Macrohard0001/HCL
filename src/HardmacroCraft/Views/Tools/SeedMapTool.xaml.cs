@@ -443,7 +443,7 @@ public partial class SeedMapTool : UserControl
         }
         catch (Exception ex)
         {
-            TxtStatus.Text = (string?)TryFindResource("S.Tool.WkdFail") ?? "生成分享链接失败：" + ex.Message;
+            TxtStatus.Text = ((string?)TryFindResource("S.Tool.WkdFail") ?? "生成分享链接失败：") + ex.Message;
         }
     }
 
@@ -534,6 +534,7 @@ public partial class SeedMapTool : UserControl
     // ---------- 生物群系模式（世界探索器核心） ----------
 
     private bool _rendering;
+    private bool _renderPending; // 渲染期间又有新的渲染请求（切维度 / 拖 Y / 改结构开关）→ 结束后补渲染
 
     /// <summary>后台渲染数据包（cubiomes 计算结果，UI 线程只做位图填充）。</summary>
     private readonly record struct BiomeRenderData(
@@ -547,7 +548,7 @@ public partial class SeedMapTool : UserControl
     /// </summary>
     private async void RenderBiomeMapAsync(long seed, int radiusChunk)
     {
-        if (_rendering) return;
+        if (_rendering) { _renderPending = true; return; }
         _rendering = true;
         BtnGenerate.IsEnabled = false;
         var versionString = SelectedVersion();
@@ -555,18 +556,21 @@ public partial class SeedMapTool : UserControl
         {
             TxtStatus.Text = (string?)TryFindResource("S.Tool.Rendering") ?? "正在渲染…";
 
-            // UI 值先在 UI 线程取好（CheckedStructures 访问视觉树）
-            var wantSpawn = ChkSpawn.IsChecked == true && _dim == CubiomesEngine.DimOverworld;
+            // UI 值先在 UI 线程取好（CheckedStructures 访问视觉树；维度 / Y 层也一并捕获，
+            // 避免后台线程读取时被 UI 改动）
+            var dim = _dim;
+            var biomeY = _biomeY;
+            var wantSpawn = ChkSpawn.IsChecked == true && dim == CubiomesEngine.DimOverworld;
             var structures = CheckedStructures;
 
             var data = await Task.Run<BiomeRenderData?>(() =>
             {
-                using var engine = CubiomesEngine.Create(versionString, seed, dim: _dim);
+                using var engine = CubiomesEngine.Create(versionString, seed, dim: dim);
                 if (engine is null) return null;
                 // 区块半径 → biome 坐标半径（16 块 / 4 = 4 biome 每区块）
                 var biomeHalf = radiusChunk * 4;
                 var w = biomeHalf * 2;
-                var grid = engine.GenBiomeGrid(4, -biomeHalf, _biomeY, -biomeHalf, w, w);
+                var grid = engine.GenBiomeGrid(4, -biomeHalf, biomeY, -biomeHalf, w, w);
                 // 结构标记（可行性过滤 + 勾选开关）
                 var marks = new List<(int X, int Z, uint Color)>();
                 var regHalf = radiusChunk / 8 + 1; // 结构区域坐标范围（区域 ≈ 8 区块，宁多勿漏）
@@ -627,6 +631,12 @@ public partial class SeedMapTool : UserControl
         {
             _rendering = false;
             BtnGenerate.IsEnabled = true;
+            if (_renderPending)
+            {
+                // 渲染期间被丢弃的请求（切维度 / 拖 Y / 改结构开关）在这里补渲染一次
+                _renderPending = false;
+                BtnGenerate_Click(this, new RoutedEventArgs());
+            }
         }
     }
 
@@ -1130,9 +1140,10 @@ public partial class SeedMapTool : UserControl
         if (px < 0 || py < 0 || px >= bmp.PixelWidth || py >= bmp.PixelHeight) return null;
         if (_biomeMode)
         {
-            var bx = (int)(px * _biomeRadiusBlocks / bmp.PixelWidth);
-            var bz = (int)(py * _biomeRadiusBlocks / bmp.PixelHeight);
-            return (bx / 16, bz / 16);
+            // 生物群系位图 1 像素 = 1 方块（BlockToPx：方块 0 落在图中心 _biomeRadiusBlocks 处）
+            var bx = (int)Math.Floor(px) - _biomeRadiusBlocks;
+            var bz = (int)Math.Floor(py) - _biomeRadiusBlocks;
+            return ((int)Math.Floor(bx / 16.0), (int)Math.Floor(bz / 16.0));
         }
         var size = _seedRadius * 2 + 1;
         var cx = (int)Math.Floor(px / ChunkPx);
@@ -1315,7 +1326,7 @@ public partial class SeedMapTool : UserControl
         }
         catch (Exception ex)
         {
-            TxtStatus.Text = (string?)TryFindResource("S.Tool.SeedExportFail") ?? "导出失败：" + ex.Message;
+            TxtStatus.Text = ((string?)TryFindResource("S.Tool.SeedExportFail") ?? "导出失败：") + ex.Message;
         }
     }
 }

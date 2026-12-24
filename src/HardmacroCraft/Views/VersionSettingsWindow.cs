@@ -154,11 +154,25 @@ public static class VersionSettingsWindow
             b.Click += (_, _) => { try { action(); } catch (Exception ex) { HmMsg.Error(win, fallback, ex.Message); } };
             actRow.Children.Add(b);
         }
+        static void MoveCustomIcon(string oldName, string newName, bool move)
+        {
+            try
+            {
+                var icon = VersionIconProvider.CustomIconPath(oldName);
+                if (icon == null) return;
+                Directory.CreateDirectory(VersionIconProvider.IconDir);
+                var dest = Path.Combine(VersionIconProvider.IconDir, newName + Path.GetExtension(icon));
+                if (move) File.Move(icon, dest, overwrite: true);
+                else File.Copy(icon, dest, overwrite: true);
+            }
+            catch { /* 图标迁移失败不影响版本操作 */ }
+        }
         AddOp("S.Ver.Rename", "重命名版本", Wpf.Ui.Controls.ControlAppearance.Secondary, () =>
         {
             var newName = Prompt.Show("新版本名（存档 / mods / 资源包目录将一并改名）：", "重命名版本");
             if (string.IsNullOrWhiteSpace(newName)) return;
             App.LauncherService.RenameVersion(version, newName.Trim());
+            MoveCustomIcon(version, newName.Trim(), move: true);
             win.Close();
         });
         AddOp("S.Ver.Copy", "复制版本", Wpf.Ui.Controls.ControlAppearance.Secondary, () =>
@@ -166,6 +180,7 @@ public static class VersionSettingsWindow
             var newName = Prompt.Show("新版本名（将完整复制该版本的文件与隔离内容）：", "复制版本");
             if (string.IsNullOrWhiteSpace(newName)) return;
             App.LauncherService.CopyVersion(version, newName.Trim());
+            MoveCustomIcon(version, newName.Trim(), move: false);
         });
         AddOp("S.Ver.Delete", "删除版本", Wpf.Ui.Controls.ControlAppearance.Danger, () =>
         {
@@ -397,7 +412,7 @@ public static class VersionSettingsWindow
                 int? ParseSize(Wpf.Ui.Controls.TextBox box) =>
                     int.TryParse(box.Text.Trim(), out var n) && n > 0 ? n : null;
                 var autoJava = Services.JavaManager.PickJavaFor(version, g.GameRoot,
-                    txtJava.Text.Trim(), autoSelect: true)
+                    txtJava.Text.Trim(), autoSelect: g.AutoJavaSelect)
                     ?? (string.IsNullOrWhiteSpace(g.JavaPath) ? "" : g.JavaPath);
                 var lines = EffectivePreview.Compose(new EffectivePreview.Input
                 {

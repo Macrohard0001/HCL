@@ -44,13 +44,24 @@ public static class SmoothScroll
         lock (Targets) Targets.Remove(sv);
     }
 
+    private static readonly ScrollEventHandler UserScrollHandler = OnUserScroll;
+
     private static void Hook(ScrollViewer sv)
     {
         if (!Hooked.Add(sv)) return;
         // 任何滚动事件（拖动滚动条 / 点轨道 / 键盘）都视为用户接管，取消平滑目标；
         // 我们自己 ScrollToVerticalOffset 产生的回调只会是 EndScroll，不在此列
-        sv.AddHandler(ScrollBar.ScrollEvent, new ScrollEventHandler(OnUserScroll), handledEventsToo: true);
-        sv.Unloaded += (_, _) => Cancel(sv);
+        sv.AddHandler(ScrollBar.ScrollEvent, UserScrollHandler, handledEventsToo: true);
+        sv.Unloaded += (_, _) =>
+        {
+            Cancel(sv);
+            // 页面卸载时一并解除引用：此前只清 Targets 不清 Hooked，反复切页会持续泄漏
+            lock (Targets)
+            {
+                if (Hooked.Remove(sv))
+                    sv.RemoveHandler(ScrollBar.ScrollEvent, UserScrollHandler);
+            }
+        };
     }
 
     private static void OnUserScroll(object sender, ScrollEventArgs e)

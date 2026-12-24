@@ -56,6 +56,34 @@
     <Compile Include="../HardmacroCraft/Services/PortablePath.cs" Link="Services/PortablePath.cs" />
     <Compile Include="../HardmacroCraft/Services/UiRefreshPolicy.cs" Link="Services/UiRefreshPolicy.cs" />
     <Compile Include="../HardmacroCraft/Services/LaunchProgressCalc.cs" Link="Services/LaunchProgressCalc.cs" />
+    <Compile Include="../HardmacroCraft/Services/CrashAnalyzer.cs" Link="Services/CrashAnalyzer.cs" />
+    <Compile Include="../HardmacroCraft/Services/CubiomesEngine.cs" Link="Services/CubiomesEngine.cs" />
+    <Compile Include="../HardmacroCraft/Services/EffectivePreview.cs" Link="Services/EffectivePreview.cs" />
+    <Compile Include="../HardmacroCraft/Services/GameInstanceManager.cs" Link="Services/GameInstanceManager.cs" />
+    <Compile Include="../HardmacroCraft/Services/GameRootsStore.cs" Link="Services/GameRootsStore.cs" />
+    <Compile Include="../HardmacroCraft/Services/InstanceBackupService.cs" Link="Services/InstanceBackupService.cs" />
+    <Compile Include="../HardmacroCraft/Services/LaunchShortcutService.cs" Link="Services/LaunchShortcutService.cs" />
+    <Compile Include="../HardmacroCraft/Services/LauncherMigrationService.cs" Link="Services/LauncherMigrationService.cs" />
+    <Compile Include="../HardmacroCraft/Services/LocalMods.cs" Link="Services/LocalMods.cs" />
+    <Compile Include="../HardmacroCraft/Services/LocalYggdrasilService.cs" Link="Services/LocalYggdrasilService.cs" />
+    <Compile Include="../HardmacroCraft/Services/LogViewerService.cs" Link="Services/LogViewerService.cs" />
+    <Compile Include="../HardmacroCraft/Services/MetroAccent.cs" Link="Services/MetroAccent.cs" />
+    <Compile Include="../HardmacroCraft/Services/ModNameTranslator.cs" Link="Services/ModNameTranslator.cs" />
+    <Compile Include="../HardmacroCraft/Services/ModPresetStore.cs" Link="Services/ModPresetStore.cs" />
+    <Compile Include="../HardmacroCraft/Services/PlayTimeStore.cs" Link="Services/PlayTimeStore.cs" />
+    <Compile Include="../HardmacroCraft/Services/ProxyHelper.cs" Link="Services/ProxyHelper.cs" />
+    <Compile Include="../HardmacroCraft/Services/SaveBackupService.cs" Link="Services/SaveBackupService.cs" />
+    <Compile Include="../HardmacroCraft/Services/ScreenshotService.cs" Link="Services/ScreenshotService.cs" />
+    <Compile Include="../HardmacroCraft/Services/SelfUpdateService.cs" Link="Services/SelfUpdateService.cs" />
+    <Compile Include="../HardmacroCraft/Services/ServerList.cs" Link="Services/ServerList.cs" />
+    <Compile Include="../HardmacroCraft/Services/ServerStatusService.cs" Link="Services/ServerStatusService.cs" />
+    <Compile Include="../HardmacroCraft/Services/SpeedrunUtil.cs" Link="Services/SpeedrunUtil.cs" />
+    <Compile Include="../HardmacroCraft/Services/TrashService.cs" Link="Services/TrashService.cs" />
+    <Compile Include="../HardmacroCraft/Services/VersionNaming.cs" Link="Services/VersionNaming.cs" />
+    <Compile Include="../HardmacroCraft/Services/VersionUpdateService.cs" Link="Services/VersionUpdateService.cs" />
+    <Compile Include="../HardmacroCraft/Services/WkdShareLink.cs" Link="Services/WkdShareLink.cs" />
+    <Compile Include="../HardmacroCraft/Services/WorldMapRenderer.cs" Link="Services/WorldMapRenderer.cs" />
+    <Compile Include="../HardmacroCraft/Services/WorldsService.cs" Link="Services/WorldsService.cs" />
   </ItemGroup>
 
 </Project>

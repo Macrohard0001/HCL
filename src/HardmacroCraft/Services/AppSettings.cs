@@ -459,7 +459,7 @@ public class AccountStore
     public string CurrentServerUrl { get; set; } = "";
 
     /// <summary>当前账号唯一键（纯查询，无兜底误指 —— v0.1.13 修复「所有账号都显示当前」）。</summary>
-    public string CurrentKey => string.Join("|", CurrentType, CurrentServerUrl.Trim().TrimEnd('/'), CurrentName);
+    public string CurrentKey => string.Join("|", CurrentType, (CurrentServerUrl ?? "").Trim().TrimEnd('/'), CurrentName);
 
     /// <summary>
     /// 当前账号（v0.1.13）：优先键级精确匹配；键失配时退回（名字+类型）→ 同名
@@ -514,7 +514,7 @@ public class AccountStore
         CurrentType = target?.Type ?? "";
         CurrentServerUrl = target?.ServerUrl?.Trim().TrimEnd('/') ?? "";
 
-        if (Accounts.Count != before || AccountKeys.KeyOf(target) != string.Join("|", prevType, prevServer.Trim().TrimEnd('/'), prevName))
+        if (Accounts.Count != before || AccountKeys.KeyOf(target) != string.Join("|", prevType, (prevServer ?? "").Trim().TrimEnd('/'), prevName))
         {
             try { Save(); } catch { /* 首次 Load 时 config/ 可能尚未就绪，忽略 */ }
         }

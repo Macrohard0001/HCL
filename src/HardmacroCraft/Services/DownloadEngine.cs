@@ -38,7 +38,17 @@ public static class DownloadEngine
                 // 校验：sha1 优先，其次大小
                 var reason = await VerifyAsync(part, sha1, expectedSize, ct);
                 if (reason != null)
+                {
+                    // 校验失败：大小已达标（或未知大小）时 part 无法靠续传修复（Range 会 416 / 内容已损坏），
+                    // 删除后从头重下；仅大小不足时保留 part 供断点续传
+                    try
+                    {
+                        var len = new FileInfo(part).Length;
+                        if (expectedSize <= 0 || len >= expectedSize) File.Delete(part);
+                    }
+                    catch { /* 删除失败交给下次尝试的 416 兜底 */ }
                     throw new InvalidOperationException($"校验失败（{reason}）");
+                }
                 File.Move(part, dest, overwrite: true);
                 return;
             }
@@ -155,7 +165,11 @@ public static class DownloadEngine
             var hash = await SHA1.HashDataAsync(fs, ct);
             var hex = Convert.ToHexString(hash).ToLowerInvariant();
             if (!hex.Equals(sha1, StringComparison.OrdinalIgnoreCase))
-                return $"sha1 不符 {hex[..8]}… != {sha1[..8]}…";
+            {
+                var a = hex.Length > 8 ? hex[..8] : hex;
+                var b = sha1.Length > 8 ? sha1[..8] : sha1;
+                return $"sha1 不符 {a}… != {b}…";
+            }
         }
         else if (expectedSize <= 0 && fi.Length == 0)
         {
@@ -248,6 +262,10 @@ public static class DownloadEngine
                 {
                     await DownloadFileAsync(http, item.Url, item.Dest, item.Sha1, item.Size, fileProgress, ct);
                 }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw; // 用户取消：向上传播取消，不混进「下载失败」清单
+                }
                 catch (Exception ex)
                 {
                     lock (sync) failed.Add($"{item.DisplayName}: {ex.Message}");
@@ -272,6 +290,38 @@ public static class DownloadEngine
             throw new InvalidOperationException(
                 $"有 {failed.Count} 个文件下载失败：\n- " + string.Join("\n- ", failed.Take(8))
                 + (failed.Count > 8 ? $"\n- …等共 {failed.Count} 个" : ""));
+    }
+}
+
+/// <summary>
+/// 远端文件名净化：平台 API 返回的文件名不可信（可能含路径分隔符 / 穿越片段），
+/// 只取最后一段文件名并拒绝非法字符，拼接结果必须落在目标目录内。
+/// </summary>
+public static class SafeFileName
+{
+    /// <summary>净化文件名；空 / 点名 / 含非法字符返回 null。</summary>
+    public static string? Sanitize(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        var n = name.Replace('\\', '/').Trim();
+        var slash = n.LastIndexOf('/');
+        if (slash >= 0) n = n[(slash + 1)..];
+        n = n.Trim();
+        if (n.Length == 0 || n == "." || n == "..") return null;
+        if (n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
+        return n;
+    }
+
+    /// <summary>把远端文件名安全地拼到目录下；非法文件名抛异常（调用方按下载失败处理）。</summary>
+    public static string Combine(string dir, string? name)
+    {
+        var n = Sanitize(name) ?? throw new InvalidOperationException("非法文件名：" + name);
+        var root = Path.GetFullPath(dir);
+        var full = Path.GetFullPath(Path.Combine(root, n));
+        var prefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("非法文件名：" + name);
+        return full;
     }
 }
 

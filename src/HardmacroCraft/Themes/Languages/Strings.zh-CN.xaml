@@ -998,6 +998,7 @@
     <sys:String x:Key="S.Tool.WebModeOff">已回到原生地图。</sys:String>
     <sys:String x:Key="S.Tool.WebBrowserFallback">未检测到 WebView2 运行时，已在系统浏览器打开网页探索器。</sys:String>
     <sys:String x:Key="S.Tool.WebNoRuntime">WebView2 运行时不可用（Windows 10/11 一般已内置）：{0}</sys:String>
+    <sys:String x:Key="S.Tool.WebLocalFallback">在线探索器加载失败，已切换到内置离线探索器。</sys:String>
     <sys:String x:Key="S.Tool.SeedWkdTip">输入数字种子；也可直接粘贴 wkd.gg 世界探索器的分享链接，自动导入种子 / 版本 / 维度 / Y 层。</sys:String>
     <sys:String x:Key="S.Tool.WkdShare">🔗 分享到 wkd.gg</sys:String>
     <sys:String x:Key="S.Tool.WkdShareTip">按 wkd.gg 世界探索器的分享格式生成链接并复制到剪贴板，可在浏览器打开 3D 视图。</sys:String>

@@ -123,13 +123,19 @@ public static class ScreenshotViewerWindow
     /// <summary>单个缩略图条目：图 + 文件名 / 修改时间两行说明，双击系统查看器打开。</summary>
     private static ListBoxItem BuildItem(ScreenshotService.ShotInfo shot)
     {
-        var bmp = new BitmapImage();
-        bmp.BeginInit();
-        bmp.UriSource = new Uri(shot.Path);
-        bmp.DecodePixelWidth = ThumbPx;
-        bmp.CacheOption = BitmapCacheOption.OnLoad;
-        bmp.EndInit();
-        bmp.Freeze(); // UI 线程外也可安全持有
+        ImageSource? bmp = null;
+        try
+        {
+            var bi = new BitmapImage();
+            bi.BeginInit();
+            bi.UriSource = new Uri(shot.Path);
+            bi.DecodePixelWidth = ThumbPx;
+            bi.CacheOption = BitmapCacheOption.OnLoad;
+            bi.EndInit();
+            bi.Freeze(); // UI 线程外也可安全持有
+            bmp = bi;
+        }
+        catch { /* 损坏 / 非图片文件：保留占位，不拖垮整个缩略图墙 */ }
 
         var image = new Image
         {

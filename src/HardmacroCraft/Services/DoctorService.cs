@@ -19,7 +19,7 @@ public static class DoctorService
         sb.AppendLine($"HardmacroCraft 诊断报告  {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         sb.AppendLine(new string('=', 56));
         sb.AppendLine($"启动器版本 : v{LauncherService.LauncherVersion}");
-        sb.AppendLine($"系统       : {Environment.OSVersion.VersionString}（{Environment.Is64BitOperatingSystem} 位）");
+        sb.AppendLine($"系统       : {Environment.OSVersion.VersionString}（{(Environment.Is64BitOperatingSystem ? "64" : "32")} 位）");
         var root = AppSettings.Instance.GameRoot;
         sb.AppendLine($"游戏根目录 : {root}");
         sb.AppendLine($"版本隔离   : {(AppSettings.Instance.VersionIsolation ? "开" : "关")}");

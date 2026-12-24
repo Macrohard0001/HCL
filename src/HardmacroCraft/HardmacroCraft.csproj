@@ -75,11 +75,12 @@
        Linux 测试用 libCubiomes.so；DllImport("Cubiomes") 各取所需。 -->
   <ItemGroup>
     <None Include="..\..\native\bin\Cubiomes.dll" CopyToOutputDirectory="PreserveNewest"
-          Link="Cubiomes.dll" Visible="false" />
+          Link="Cubiomes.dll" Visible="false"
+          Condition="Exists('..\..\native\bin\Cubiomes.dll')" />
     <!-- v0.20.6：Linux 测试引擎，Windows 构建/发布不再附带 -->
     <None Include="..\..\native\bin\libCubiomes.so" CopyToOutputDirectory="PreserveNewest"
           Link="libCubiomes.so" Visible="false"
-          Condition="!$(RuntimeIdentifier.StartsWith('win')) and '$(OS)' != 'Windows_NT'" />
+          Condition="!$(RuntimeIdentifier.StartsWith('win')) and '$(OS)' != 'Windows_NT' and Exists('..\..\native\bin\libCubiomes.so')" />
   </ItemGroup>
 
 </Project>

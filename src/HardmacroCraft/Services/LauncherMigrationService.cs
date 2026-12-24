@@ -112,8 +112,14 @@ public static class LauncherMigrationService
         var dest = Path.Combine(versionsDir, name);
         if (Directory.Exists(dest))
         {
-            name = name + "-imported";
+            var baseName = name + "-imported";
+            name = baseName;
             dest = Path.Combine(versionsDir, name);
+            for (var i = 2; Directory.Exists(dest); i++)
+            {
+                name = baseName + "-" + i;
+                dest = Path.Combine(versionsDir, name);
+            }
         }
         CopyDirectory(candidate.VersionDir, dest);
 
@@ -128,8 +134,11 @@ public static class LauncherMigrationService
                     CopyDirectory(src, Path.Combine(dest, dataName));
             }
             var options = Path.Combine(candidate.DataDir, "options.txt");
-            if (File.Exists(options))
-                File.Copy(options, Path.Combine(dest, "options.txt"), overwrite: false);
+            var destOptions = Path.Combine(dest, "options.txt");
+            // 隔离版本目录本身可能已带 options.txt（PCL 等把 options.txt 放在 versions/<name>/ 内），
+            // overwrite:false 会直接抛 IOException 让整个导入失败
+            if (File.Exists(options) && !File.Exists(destOptions))
+                File.Copy(options, destOptions, overwrite: false);
         }
         Services.BootLogger.Info($"迁移：已导入版本 {candidate.VersionName} → {name}（来源 {candidate.LauncherKind}）");
         return name;

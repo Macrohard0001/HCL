@@ -401,7 +401,7 @@ public partial class ModsPage : Page
             badges.Add(string.Format(updated, h.DateModified.ToLocalTime().ToString("yyyy-MM-dd")));
         var top = h.Versions
             .Where(v => v.StartsWith("1.", StringComparison.Ordinal))
-            .OrderByDescending(v => v, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(v => JavaManager.ParseMinecraftVersion(v) is var p && p.Ok ? (p.Major, p.Minor, p.Patch) : (0, 0, 0))
             .FirstOrDefault();
         if (top != null) badges.Add(string.Format(supports, top));
         return badges;
@@ -458,6 +458,10 @@ public partial class ModsPage : Page
                     await ResolveCfDependenciesAsync(picked.Cf, dir,
                         gameVersion, Loader);
             }
+        }
+        catch (OperationCanceledException)
+        {
+            Log("下载已取消。");
         }
         catch (Exception ex)
         {
@@ -545,10 +549,13 @@ public partial class ModsPage : Page
             var f = row.MrFile!;
             url = f.Url;
             filename = f.Filename;
-            doDownload = (_, dest, bytes, ct) => App.Modrinth.DownloadAsync(url, dest, bytes, ct);
+            doDownload = (_, dest, bytes, ct) => App.Modrinth.DownloadAsync(url, dest, bytes, ct, f.Size, f.Sha1);
         }
 
-        var dest = Path.Combine(dir, filename);
+        var safeName = SafeFileName.Sanitize(filename)
+            ?? throw new InvalidOperationException("非法文件名：" + filename);
+        var dest = SafeFileName.Combine(dir, safeName);
+        filename = safeName;
         if (File.Exists(dest))
         {
             Log("已存在，跳过下载: " + filename);
@@ -587,6 +594,7 @@ public partial class ModsPage : Page
             try { File.Delete(dest); } catch { }
             DownloadTaskService.Instance.Cancel(task, "已取消");
             Log("下载已取消: " + filename);
+            throw; // 让调用方知道本次未完成（批量 / 预设不把它计为成功）
         }
         catch (Exception ex)
         {
@@ -632,7 +640,7 @@ public partial class ModsPage : Page
                 MrFile = f,
             });
             depCount++;
-            foreach (var d in v.Dependencies.Where(d => d.DepType == "required"))
+            foreach (var d in v.Dependencies.Where(d => d.DepType == "required" && d.ProjectId.Length > 0))
                 queue.Enqueue(d.ProjectId);
         }
         Log(depCount > 0
@@ -763,6 +771,10 @@ public partial class ModsPage : Page
                 {
                     await BatchInstallOneAsync(hit, type, gameVersion, dir);
                     okCount++;
+                }
+                catch (OperationCanceledException)
+                {
+                    Log($"  ↷ {hit.Title}: 已取消");
                 }
                 catch (Exception ex)
                 {
@@ -1052,6 +1064,10 @@ public partial class ModsPage : Page
                         DownloadTaskService.Instance.Update(presetTask,
                             done * 100.0 / preset.Items.Count, $"{done}/{preset.Items.Count} · {it.Title}");
                     }
+                    catch (OperationCanceledException) when (presetCt.IsCancellationRequested)
+                    {
+                        throw;
+                    }
                     catch (Exception ex)
                     {
                         failCount++;
@@ -1096,13 +1112,14 @@ public partial class ModsPage : Page
             {
                 var file = await App.CurseForge.GetLatestCompatibleFileAsync(modId, gameVersion, Loader);
                 if (file == null) return null;
-                return File.Exists(System.IO.Path.Combine(dir, file.FileName)) ? file.FileName : null;
+                var cfName = SafeFileName.Sanitize(file.FileName);
+                return cfName != null && File.Exists(SafeFileName.Combine(dir, cfName)) ? cfName : null;
             }
             var found = await App.Modrinth.GetLatestCompatibleFileAsync(
                 string.IsNullOrEmpty(hit.Slug) ? hit.ProjectId : hit.Slug, gameVersion, Loader);
             if (found == null) return null;
-            return File.Exists(System.IO.Path.Combine(dir, found.Value.File.Filename))
-                ? found.Value.File.Filename : null;
+            var mrName = SafeFileName.Sanitize(found.Value.File.Filename);
+            return mrName != null && File.Exists(SafeFileName.Combine(dir, mrName)) ? mrName : null;
         }
         catch { return null; }
     }

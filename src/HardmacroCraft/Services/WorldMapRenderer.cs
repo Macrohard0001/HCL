@@ -121,14 +121,15 @@ public static class WorldMapRenderer
             return (null, "empty");
         }
 
+        // Y 是 TAG_Byte（有符号）：1.18+ 存在负 Y 段（-4..-1），按无符号读会把 -4 当成 252 排到最顶
         var ordered = sections.Children
             .Where(s => s.Child("Y") != null)
-            .OrderByDescending(s => s.Child("Y")!.B);
+            .OrderByDescending(s => (sbyte)s.Child("Y")!.B);
         var px = new MapPixel?[16, 16];
         var filled = 0;
         foreach (var sec in ordered)
         {
-            var sy = sec.Child("Y")!.B;
+            var sy = (sbyte)sec.Child("Y")!.B;
             var bs = sec.Child("block_states");
             if (bs == null) continue;
             var palette = bs.Child("palette");

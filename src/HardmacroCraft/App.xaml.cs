@@ -840,6 +840,9 @@ public partial class App : Application
 
     public static void ApplyLanguage(string lang)
     {
+        // 只接受内置语言包：settings.json 手改 / 旧配置里的非法值回退 zh-CN，
+        // 否则 pack URI 指向不存在的资源字典会在启动阶段抛异常
+        if (lang != "zh-CN" && lang != "en") lang = "zh-CN";
         Language = lang;
         var resources = Current.Resources;
         var dict = new ResourceDictionary

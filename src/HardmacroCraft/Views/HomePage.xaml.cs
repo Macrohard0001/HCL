@@ -682,7 +682,8 @@ public partial class HomePage : Page
             {
                 if (!string.IsNullOrWhiteSpace(userJava))
                     Log($"[警告] 设置中的 Java 路径无效（{userJava}，可填 javaw.exe 或其所在文件夹），改为自动选择/下载。");
-                javaToUse = JavaManager.PickJavaFor(version, AppSettings.Instance.GameRoot, null, true);
+                javaToUse = JavaManager.PickJavaFor(version, AppSettings.Instance.GameRoot, null,
+                    AppSettings.Instance.AutoJavaSelect);
                 if (javaToUse != null)
                     Log($"[启动] 已自动选择托管 Java: {javaToUse}");
             }
@@ -824,12 +825,13 @@ public partial class HomePage : Page
             }
             process.Exited += (_, _) => Dispatcher.Invoke(() =>
             {
-                var code = -1;
+                // 退出码读不到时保持 null：不能兜底成 -1，否则会被误判为「游戏崩溃」去找崩溃报告
+                int? code = null;
                 try
                 {
                     if (process.Process?.HasExited == true) code = process.Process.ExitCode;
                 }
-                catch { /* 进程对象已释放时按 -1 处理 */ }
+                catch { /* 进程对象已释放时按未知退出码处理 */ }
 
                 if (AppSettings.Instance.HideLauncherOnGameStart)
                 {
@@ -837,7 +839,9 @@ public partial class HomePage : Page
                     launcherWindow?.Activate();
                 }
 
-                if (CrashHelper.IsAbnormalExit(code))
+                if (code == null)
+                    Log("[退出] 游戏已退出（未能读取退出代码，跳过崩溃判定）");
+                else if (CrashHelper.IsAbnormalExit(code.Value))
                 {
                     var latest = CrashHelper.FindLatestCrashReport(AppSettings.Instance.GameRoot);
                     Log($"[退出] 游戏异常退出（退出代码 {code}）" +

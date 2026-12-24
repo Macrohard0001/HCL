@@ -725,8 +725,8 @@ public partial class SettingsPage : Page
     {
         var javas = Services.JavaManager.FindManagedJavas();
         TxtJavaManaged.Text = javas.Count == 0
-            ? (string)TryFindResource("S.Set.NoManagedJava") ?? "尚未安装托管 Java。"
-            : (string)TryFindResource("S.Set.ManagedList") ?? "已托管：" + string.Join(", ",
+            ? (string?)TryFindResource("S.Set.NoManagedJava") ?? "尚未安装托管 Java。"
+            : ((string?)TryFindResource("S.Set.ManagedList") ?? "已托管：") + string.Join(", ",
                 javas.Select(j => $"Java {j.Item1}"));
     }
 
@@ -759,7 +759,7 @@ public partial class SettingsPage : Page
                 }));
             var javaw = await Services.JavaManager.EnsureJreAsync(major, App.LauncherService.Http,
                 progress, msg => Dispatcher.Invoke(() => TxtJavaStatus.Text = msg), ct: dlCt);
-            TxtJavaStatus.Text = (string)TryFindResource("S.Set.JavaDone") ?? "安装完成：" + javaw;
+            TxtJavaStatus.Text = ((string?)TryFindResource("S.Set.JavaDone") ?? "安装完成：") + javaw;
             DownloadTaskService.Instance.Complete(centerTask, "安装完成");
         }
         catch (OperationCanceledException) when (dlCt.IsCancellationRequested)
@@ -770,7 +770,7 @@ public partial class SettingsPage : Page
         }
         catch (Exception ex)
         {
-            TxtJavaStatus.Text = (string)TryFindResource("S.Set.JavaFail") ?? "下载失败：" + ex.Message;
+            TxtJavaStatus.Text = ((string?)TryFindResource("S.Set.JavaFail") ?? "下载失败：") + ex.Message;
             DownloadTaskService.Instance.Fail(centerTask, "下载失败：" + ex.Message);
         }
         finally

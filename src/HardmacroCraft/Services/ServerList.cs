@@ -111,7 +111,8 @@ public static class Nbt
                 for (var i = 0; i < 8; i++) tag.L = (tag.L << 8) | d[p++]; break;
             case NbtType.Float:
                 var fb = new byte[4]; Array.Copy(d, p, fb, 0, 4); p += 4;
-                tag.F = BitConverter.IsLittleEndian ? BitConverter.Int32BitsToSingle(BitConverter.ToInt32(fb.Reverse().ToArray())) : BitConverter.Int32BitsToSingle(BitConverter.ToInt32(fb));
+                if (BitConverter.IsLittleEndian) Array.Reverse(fb);
+                tag.F = BitConverter.Int32BitsToSingle(BitConverter.ToInt32(fb));
                 break;
             case NbtType.Double:
                 var db = new byte[8]; Array.Copy(d, p, db, 0, 8); p += 8;
@@ -266,7 +267,7 @@ public static class ServerList
             // 游戏自带的旧副本规则：写新前先保留一份 servers.dat_old（与游戏行为一致）
             if (File.Exists(path))
             {
-                try { File.Copy(path, path.Replace(".dat", ".dat_old", StringComparison.Ordinal), true); }
+                try { File.Copy(path, path + "_old", true); }
                 catch { /* 旧副本失败不阻断 */ }
             }
             File.Move(tmp, path, true);

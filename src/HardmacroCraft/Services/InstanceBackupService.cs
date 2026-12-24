@@ -47,13 +47,18 @@ public static class InstanceBackupService
             dest = Path.Combine(versionsDir, name);
         }
         var destFull = Path.GetFullPath(dest);
+        var destPrefix = destFull.EndsWith(Path.DirectorySeparatorChar) ? destFull : destFull + Path.DirectorySeparatorChar;
+        var topPrefix = top + "/";
         foreach (var e in zip.Entries)
         {
             if (string.IsNullOrEmpty(e.Name)) continue; // 目录条目
             var norm = e.FullName.Replace('\\', '/');
             if (norm.Contains("..")) continue; // zip-slip 防护
-            var target = Path.GetFullPath(Path.Combine(destFull, norm[(top.Length + 1)..]));
-            if (!target.StartsWith(destFull, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!norm.StartsWith(topPrefix, StringComparison.OrdinalIgnoreCase)) continue; // 只还原顶层目录内的条目
+            var rel = norm[topPrefix.Length..];
+            if (rel.Length == 0) continue;
+            var target = Path.GetFullPath(Path.Combine(destFull, rel.Replace('/', Path.DirectorySeparatorChar)));
+            if (!target.StartsWith(destPrefix, StringComparison.OrdinalIgnoreCase)) continue;
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             e.ExtractToFile(target, overwrite: true);
         }

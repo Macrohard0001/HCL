@@ -219,11 +219,14 @@ public partial class DownloadGamePage : Page
         {
             var wantLaunch = HmMsg.Confirm(Window.GetWindow(this), "安装完成",
                 $"安装完成：{row.Name}\n\n是否立即启动该版本？");
-            if (wantLaunch && Application.Current.MainWindow is MainWindow main)
+            if (wantLaunch)
             {
                 try
                 {
-                    main.RootNavigation.Navigate(typeof(HomePage));
+                    if (Application.Current.MainWindow is MainWindow main)
+                        main.RootNavigation.Navigate(typeof(HomePage));
+                    else if (Application.Current.MainWindow is MetroMainWindow metro)
+                        metro.NavigateHome();
                     var home = HomePage.Current;
                     if (home != null) await home.LaunchFromExternalAsync(row.Name);
                 }

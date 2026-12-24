@@ -1,5 +1,6 @@
 using System.IO;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -21,7 +22,11 @@ public sealed class LocalYggdrasilService : IDisposable
     private readonly byte[] _skinPng;
     private readonly string _model;
     private readonly string _skinToken;
+    private readonly RSA _rsa;
+    private readonly string _publicKeyPem;
     private string _baseUrl = ""; // http://127.0.0.1:{port}，Start 后赋值
+    private string _texturesValue = "";
+    private string _texturesSignature = "";
 
     private LocalYggdrasilService(string name, string uuid, byte[] skinPng, string model)
     {
@@ -30,6 +35,11 @@ public sealed class LocalYggdrasilService : IDisposable
         _skinPng = skinPng;
         _model = model == "slim" ? "slim" : "classic";
         _skinToken = Guid.NewGuid().ToString("N"); // 贴图路径随机化，避免可猜测枚举
+        // 游戏（requireSecure=true）会用 authlib-injector 下发的 signaturePublickey 校验
+        // textures 属性的 SHA1withRSA 签名；缺签名 / 缺公钥都会让皮肤被丢弃回默认皮肤
+        _rsa = RSA.Create();
+        _rsa.KeySize = 2048;
+        _publicKeyPem = ToPem(_rsa.ExportSubjectPublicKeyInfo());
     }
 
     /// <summary>API Root（authlib-injector -javaagent 参数值）。</summary>
@@ -57,6 +67,8 @@ public sealed class LocalYggdrasilService : IDisposable
         svc._cts = new CancellationTokenSource();
         svc._baseUrl = $"http://127.0.0.1:{port}";
         svc.ApiRoot = $"{svc._baseUrl}/yggdrasil";
+        svc._texturesValue = svc.BuildTexturesPayload();
+        svc._texturesSignature = svc.Sign(svc._texturesValue);
         _ = Task.Run(() => svc.ServeLoop(listener, svc._cts.Token));
         BootLogger.Info($"本地皮肤服务已启动：{svc.ApiRoot}（{svc._model}）");
         return svc;
@@ -81,17 +93,33 @@ public sealed class LocalYggdrasilService : IDisposable
         res.ContentType = "application/json; charset=utf-8";
         switch (path)
         {
-            // authlib-injector 服务元信息：skinDomains 必须放行本机地址，否则贴图 URL 被拒
+            // authlib-injector 服务元信息：skinDomains 必须放行本机地址，否则贴图 URL 被拒；
+            // signaturePublickey 用于游戏校验 textures 属性签名（SHA1withRSA）
             case "/yggdrasil":
             case "/yggdrasil/":
                 Write(res, JsonSerializer.Serialize(new
                 {
                     meta = new { serverName = "HCL Local Skin", feature = new { } },
                     skinDomains = new[] { "127.0.0.1", "localhost" },
+                    signaturePublickey = _publicKeyPem,
                 }));
                 break;
 
-            // profile 查询（unsigned=false 携带签名位字段不影响本地实现）
+            // 标准 Yggdrasil profile 查询 —— authlib-injector 实际请求的路径：
+            // {apiRoot}sessionserver/session/minecraft/profile/{uuid}?unsigned=false
+            case var p when p == $"/yggdrasil/sessionserver/session/minecraft/profile/{_uuidNoDash}":
+                Write(res, JsonSerializer.Serialize(new
+                {
+                    id = _uuidNoDash,
+                    name = _name,
+                    properties = new[]
+                    {
+                        new { name = "textures", value = _texturesValue, signature = _texturesSignature },
+                    },
+                }));
+                break;
+
+            // 兼容旧路径（数组形态）
             case var p when p == $"/yggdrasil/api/profiles/{_uuidNoDash}":
                 Write(res, JsonSerializer.Serialize(new[]
                 {
@@ -101,10 +129,15 @@ public sealed class LocalYggdrasilService : IDisposable
                         name = _name,
                         properties = new[]
                         {
-                            new { name = "textures", value = BuildTexturesPayload() },
+                            new { name = "textures", value = _texturesValue, signature = _texturesSignature },
                         },
                     },
                 }));
+                break;
+
+            // 按名字批量查 UUID（authlib-injector 的 legacy skin API / 名字查询会 POST 这里）
+            case "/yggdrasil/api/profiles/minecraft":
+                Write(res, JsonSerializer.Serialize(new[] { new { id = _uuidNoDash, name = _name } }));
                 break;
 
             case var p when p == $"/textures/{_skinToken}":
@@ -141,6 +174,20 @@ public sealed class LocalYggdrasilService : IDisposable
         return Convert.ToBase64String(Encoding.UTF8.GetBytes(payload));
     }
 
+    private string Sign(string value)
+        => Convert.ToBase64String(_rsa.SignData(
+            Encoding.UTF8.GetBytes(value), HashAlgorithmName.SHA1, RSASignaturePadding.Pkcs1));
+
+    private static string ToPem(byte[] spki)
+    {
+        var b64 = Convert.ToBase64String(spki);
+        var sb = new StringBuilder("-----BEGIN PUBLIC KEY-----\n");
+        for (var i = 0; i < b64.Length; i += 64)
+            sb.Append(b64, i, Math.Min(64, b64.Length - i)).Append('\n');
+        sb.Append("-----END PUBLIC KEY-----");
+        return sb.ToString();
+    }
+
     private static void Write(HttpListenerResponse res, string json)
     {
         var b = Encoding.UTF8.GetBytes(json);
@@ -154,5 +201,6 @@ public sealed class LocalYggdrasilService : IDisposable
         try { _cts?.Cancel(); _listener?.Stop(); _listener?.Close(); } catch { /* 已停止 */ }
         _cts?.Dispose();
         _listener = null;
+        _rsa.Dispose();
     }
 }

@@ -139,7 +139,17 @@ public static partial class VersionUpdateService
             var src = Path.Combine(srcDir, n);
             if (!File.Exists(src) && !Directory.Exists(src)) continue;
             var dst = Path.Combine(dstDir, n);
-            LauncherMigrationService.CopyDir(src, dst, overwrite: n != "options.txt");
+            if (File.Exists(src))
+            {
+                // DataDirNames 含单文件项（options.txt / servers.dat 等）：必须走 File.Copy，
+                // 交给 CopyDir 会先把目标建成同名目录、再对文件路径调 GetFiles 抛异常
+                if (n == "options.txt" && File.Exists(dst)) continue;
+                File.Copy(src, dst, overwrite: n != "options.txt");
+            }
+            else
+            {
+                LauncherMigrationService.CopyDir(src, dst, overwrite: n != "options.txt");
+            }
             copied++;
             items.Add(n);
         }
@@ -156,8 +166,12 @@ public static partial class VersionUpdateService
             var d = Path.Combine(versions, targetMc);
             return File.Exists(Path.Combine(d, targetMc + ".json")) ? d : null;
         }
+        // CmlLib 的加载器版本目录名固定带前缀（fabric-loader-<v>-<mc> / quilt-loader-<v>-<mc>），
+        // 只按结尾匹配会把同名原版目录（如 versions/1.21.4）也选进来
+        var prefix = loader == "fabric" ? "fabric-loader-" : loader == "quilt" ? "quilt-loader-" : null;
         var hit = Directory.GetDirectories(versions)
             .Where(p => Path.GetFileName(p).EndsWith(targetMc, StringComparison.OrdinalIgnoreCase)
+                        && (prefix == null || Path.GetFileName(p).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                         && File.Exists(Path.Combine(p, Path.GetFileName(p) + ".json")))
             .OrderByDescending(p => Directory.GetLastWriteTimeUtc(p))
             .FirstOrDefault();

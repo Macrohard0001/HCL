@@ -48,9 +48,26 @@ public sealed class CubiomesEngine : IDisposable
     /// </summary>
     public static CubiomesEngine? Create(string versionString, long seed, bool largeBiomes = false, int dim = DimOverworld)
     {
-        var mc = hm_mc_from_string(versionString);
-        if (mc < 0) return null;
+        // str2mc 对未收录的版本串返回 0（MC_UNDEF），且只认部分别名（如 "1.21" 代表 1.21.4、
+        // "1.20" 代表 1.20.x）—— 直接拿 "1.21.4" / "1.20.1" 会得到 0 并静默生成错误群系。
+        // 这里逐级去掉补丁号回退到 cubiomes 认识的别名，仍无法识别才返回 null。
+        var mc = ResolveMc(versionString);
+        if (mc <= 0) return null;
         return new CubiomesEngine(mc, unchecked((ulong)seed), largeBiomes ? 1u : 0u, dim);
+    }
+
+    private static int ResolveMc(string versionString)
+    {
+        var v = (versionString ?? "").Trim();
+        for (var i = 0; i < 3 && v.Length > 0; i++)
+        {
+            var mc = hm_mc_from_string(v);
+            if (mc > 0) return mc;
+            var dot = v.LastIndexOf('.');
+            if (dot <= 0) break;
+            v = v[..dot];
+        }
+        return 0;
     }
 
     /// <summary>
@@ -206,14 +223,14 @@ public static class BiomePalette
         [156] = (B(110, 170, 85), "原生白桦森林丘陵"),
         [157] = (B(30, 60, 15), "黑森林丘陵"),
         [158] = (B(200, 220, 230), "雪针叶林山地"),
-        [159] = (B(60, 110, 60), "原生云杉针叶林"),
-        [160] = (B(55, 100, 55), "原生云杉针叶林丘陵"),
-        [161] = (B(120, 120, 100), "砂砾山地+"),
-        [162] = (B(160, 145, 80), "破碎热带草原"),
-        [163] = (B(170, 155, 90), "破碎热带草原高地"),
-        [164] = (B(215, 110, 40), "风蚀恶地"),
-        [165] = (B(200, 130, 60), "疏林恶地变体"),
-        [166] = (B(185, 110, 50), "恶地高原变体"),
+        [160] = (B(60, 110, 60), "原生云杉针叶林"),
+        [161] = (B(55, 100, 55), "原生云杉针叶林丘陵"),
+        [162] = (B(120, 120, 100), "砂砾山地+"),
+        [163] = (B(160, 145, 80), "破碎热带草原"),
+        [164] = (B(170, 155, 90), "破碎热带草原高地"),
+        [165] = (B(215, 110, 40), "风蚀恶地"),
+        [166] = (B(200, 130, 60), "疏林恶地变体"),
+        [167] = (B(185, 110, 50), "恶地高原变体"),
         [168] = (B(20, 125, 90), "竹林"),
         [169] = (B(20, 110, 80), "竹林丘陵"),
 
@@ -236,7 +253,7 @@ public static class BiomePalette
         [182] = (B(150, 155, 145), "裸岩山峰"),
         [183] = (B(40, 45, 60), "深暗之域"),
         [184] = (B(80, 130, 70), "红树林沼泽"),
-        [185] = (B(240, 200, 210), "樱花竹林"),
+        [185] = (B(240, 200, 210), "樱花树林"),
         [186] = (B(150, 160, 145), "苍白之园"),
     };
 }

@@ -40,7 +40,7 @@ public static class ServerStatusService
         }
         .Concat(WriteVarInt(-1))
         .Concat(WriteVarInt(hostBytes.Length)).Concat(hostBytes)
-        .Concat(BitConverter.GetBytes((ushort)port))
+        .Concat(new[] { (byte)(port >> 8), (byte)(port & 0xFF) }) // 协议规定端口为大端序
         .Concat(WriteVarInt(1))
         .ToArray();
         await stream.WriteAsync(ConcatFrames(handshake), ct);
@@ -54,6 +54,8 @@ public static class ServerStatusService
         var packetId = ReadVarInt(stream);
         if (packetId != 0x00) throw new InvalidOperationException("服务器响应了非状态包（协议异常）。");
         var strLen = ReadVarInt(stream);
+        if (strLen < 0 || strLen > 16 * 1024 * 1024)
+            throw new InvalidOperationException("服务器返回的状态长度异常（协议异常）。");
         var buf = new byte[strLen];
         await ReadExactlyAsync(stream, buf, ct);
         latency.Stop();

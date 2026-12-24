@@ -90,8 +90,9 @@ public static class AvatarPipeline
         if (skin == null) return null;
         try
         {
+            // 头部区域固定 (8,8)-(16,16)：旧版 64×32 皮肤高度只有 32，除以 8 会只剩 4 行（半个头）
             return new CroppedBitmap(skin,
-                new Int32Rect(8, 8, Math.Min(8, skin.PixelWidth / 8), Math.Min(8, skin.PixelHeight / 8)));
+                new Int32Rect(8, 8, Math.Min(8, skin.PixelWidth - 8), Math.Min(8, skin.PixelHeight - 8)));
         }
         catch { return null; }
     }

@@ -180,20 +180,22 @@ public partial class VersionsPage : Page
     /// <summary>跨页启动：切回主页并直连启动（最近启动 chips / 启动按钮共用）。</summary>
     internal async Task LaunchExternalAsync(string version)
     {
-        if (Application.Current.MainWindow is MainWindow main)
+        try
         {
-            try
-            {
+            if (Application.Current.MainWindow is MainWindow main)
                 main.RootNavigation.Navigate(typeof(HomePage));
-                // 导航同步完成后，新首页实例已就绪（HomePage.Current 在构造器赋值）
-                var home = HomePage.Current;
-                if (home != null)
-                    await home.LaunchFromExternalAsync(version);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("启动失败: " + ex.Message, "Hardmacro Craft Launcher");
-            }
+            else if (Application.Current.MainWindow is MetroMainWindow metro)
+                metro.NavigateHome();
+            else
+                return;
+            // 导航同步完成后，新首页实例已就绪（HomePage.Current 在构造器赋值）
+            var home = HomePage.Current;
+            if (home != null)
+                await home.LaunchFromExternalAsync(version);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("启动失败: " + ex.Message, "Hardmacro Craft Launcher");
         }
     }
 

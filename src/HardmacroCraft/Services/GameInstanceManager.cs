@@ -91,17 +91,20 @@ public static class GameInstanceManager
 
     private static void EnsureWatchdog()
     {
-        if (_watchdog != null) return;
-        _watchdog = new System.Threading.Timer(_ =>
+        lock (Gate)
         {
-            GameInstance[] snapshot;
-            lock (Gate) snapshot = Instances_.ToArray();
-            foreach (var inst in snapshot)
+            if (_watchdog != null) return;
+            _watchdog = new System.Threading.Timer(_ =>
             {
-                if (inst.State == GameInstanceState.Exited) continue;
-                if (inst.HasExited) OnExited(inst);
-            }
-        }, null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+                GameInstance[] snapshot;
+                lock (Gate) snapshot = Instances_.ToArray();
+                foreach (var inst in snapshot)
+                {
+                    if (inst.State == GameInstanceState.Exited) continue;
+                    if (inst.HasExited) OnExited(inst);
+                }
+            }, null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+        }
     }
 
     /// <summary>结束实例（整个进程树，包括 Java 派生的子进程）。返回是否发出结束请求。</summary>
@@ -118,7 +121,6 @@ public static class GameInstanceManager
     private static void OnExited(GameInstance inst)
     {
         // v0.1.14：幂等保护 —— wrapper.Exited 与看门狗轮询可能先后触发，只收尾一次
-        if (inst.State == GameInstanceState.Exited) return;
         int code = int.MinValue;
         try
         {
@@ -126,7 +128,11 @@ public static class GameInstanceManager
             if (p != null && p.HasExited) code = p.ExitCode;
         }
         catch { /* 进程对象不可用时按未知退出码处理 */ }
-        inst.MarkExited(code);
+        lock (Gate)
+        {
+            if (inst.State == GameInstanceState.Exited) return;
+            inst.MarkExited(code);
+        }
         Log?.Invoke($"[实例] {inst.Version}（PID {inst.Pid}）已退出，退出代码 {code}");
         // v0.1.14：空闲终态文案同步更新（此前一直显示「游戏运行中」，与实际不符）
         try { LaunchProgressHub.SetIdleLine($"游戏已退出：{inst.Version}（退出代码 {code}）"); }

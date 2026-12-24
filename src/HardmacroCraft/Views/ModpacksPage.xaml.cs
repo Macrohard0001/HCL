@@ -159,10 +159,12 @@ public partial class ModpacksPage : Page
             var primary = versions.FirstOrDefault(v => v.Files.FirstOrDefault(f => f.Primary != null) != null)
                 ?? versions.FirstOrDefault()
                 ?? throw new Exception("该整合包没有可下载的版本。");
-            var file = primary.Files.FirstOrDefault(f => f.Primary != null) ?? primary.Files[0];
+            var file = primary.Files.FirstOrDefault(f => f.Primary != null)
+                ?? primary.Files.FirstOrDefault()
+                ?? throw new Exception("该整合包没有可下载的文件。");
 
             // 临时下载放到便携 config/temp/，不再写系统 %TEMP%（用户要求零外部写入）
-            var tmp = Path.Combine(AppSettings.ConfigDir, "temp", file.Filename);
+            var tmp = SafeFileName.Combine(Path.Combine(AppSettings.ConfigDir, "temp"), file.Filename);
             Directory.CreateDirectory(Path.GetDirectoryName(tmp)!);
             Log($"下载 {file.Filename} ({SpeedMeter.FormatBytes(file.Size)})...");
             long done = 0;
@@ -180,14 +182,32 @@ public partial class ModpacksPage : Page
                     dlTask.SetProgress(file.Size > 0 ? done * 100.0 / file.Size : -1,
                         file.Filename, meter.Observe(done), done, file.Size);
                 }));
-            await App.Modrinth.DownloadAsync(file.Url, tmp, progress,
-                DownloadTaskService.Instance.TokenFor(dlTask));
-            DownloadTaskService.Instance.Complete(dlTask, file.Filename);
+            var dlCt = DownloadTaskService.Instance.TokenFor(dlTask);
+            try
+            {
+                await App.Modrinth.DownloadAsync(file.Url, tmp, progress, dlCt, file.Size, file.Sha1);
+                DownloadTaskService.Instance.Complete(dlTask, file.Filename);
+            }
+            catch (OperationCanceledException) when (dlCt.IsCancellationRequested)
+            {
+                DownloadTaskService.Instance.Cancel(dlTask, "已取消");
+                throw;
+            }
+            catch (Exception ex)
+            {
+                // 下载失败也要给任务中心写终态，避免卡片一直挂在「进行中」
+                DownloadTaskService.Instance.Fail(dlTask, ex.Message);
+                throw;
+            }
 
             Log($"下载完成: {tmp}");
             var info = ModpackService.ReadInfo(tmp);
             Log($"整合包: {info.Name} | MC {info.GameVersion} | 装载器 {info.Loader ?? "无"} {info.LoaderVersion ?? ""} | {info.FileCount} 个文件");
             await InstallMrpackAsync(tmp);
+        }
+        catch (OperationCanceledException)
+        {
+            Log("已取消。");
         }
         catch (Exception ex)
         {
@@ -246,6 +266,7 @@ public partial class ModpacksPage : Page
             "modpack-install:" + versionName,
             string.Format(App.Current.TryFindResource("S.Mp.TaskInstall") as string ?? "安装整合包：{0}", info.Name),
             info.Name);
+        var installCt = DownloadTaskService.Instance.TokenFor(task);
         var progress = new Progress<ModpackService.ModpackInstallProgress>(p =>
             Dispatcher.Invoke(() =>
             {
@@ -258,7 +279,7 @@ public partial class ModpacksPage : Page
         try
         {
             var launchVersion = await App.Modpacks.InstallAsync(
-                mrpackPath, versionName, App.LauncherService, progress, s => Log(s));
+                mrpackPath, versionName, App.LauncherService, progress, s => Log(s), installCt);
             DownloadTaskService.Instance.Complete(task, launchVersion);
             Log($"可启动版本: {launchVersion}");
         }
@@ -279,7 +300,7 @@ public partial class ModpacksPage : Page
     {
         // v0.1.13：仅去除非法文件名字符，保留空格与大小写（PCL 式默认实例名）
         var bad = Path.GetInvalidFileNameChars();
-        var clean = new string(name.Where(c => !bad.Contains(c)).ToArray()).Trim();
+        var clean = new string(name.Where(c => !bad.Contains(c)).ToArray()).Trim().TrimEnd('.');
         return clean.Length == 0 ? "modpack" : clean;
     }
 
@@ -328,15 +349,20 @@ public partial class ModpacksPage : Page
                 ? S("S.Mod.DetailNoDesc") : detail.Body;
             if (!string.IsNullOrEmpty(detail.IconUrl))
             {
-                var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                bmp.UriSource = new Uri(detail.IconUrl);
-                bmp.EndInit();
-                bmp.Freeze();
-                ImgDetailIcon.Source = bmp;
-                ImgDetailIcon.Visibility = Visibility.Visible;
-                IcoDetailFallback.Visibility = Visibility.Collapsed;
+                // 图标加载失败只隐藏图标，不再吞掉整次详情（与 ModsPage 同款）
+                try
+                {
+                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bmp.UriSource = new Uri(detail.IconUrl);
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    ImgDetailIcon.Source = bmp;
+                    ImgDetailIcon.Visibility = Visibility.Visible;
+                    IcoDetailFallback.Visibility = Visibility.Collapsed;
+                }
+                catch { }
             }
             if (!string.IsNullOrEmpty(detail.WebUrl)) _detailUrl = detail.WebUrl;
         }

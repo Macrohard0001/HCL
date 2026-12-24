@@ -161,20 +161,23 @@ public partial class LoaderPickerWindow : FluentWindow
         if (_installing) return;
         var row = Selected;
         if (row == null) return;
+        // 先清掉上一个加载器的版本列表与兼容说明（避免默认版本名 / 推荐版本串到新加载器）
+        _loaderVersions = Array.Empty<string>();
+        CmbLoaderVersion.ItemsSource = null;
+        CmbLoaderVersion.Items.Clear();
+        BtnInstall.IsEnabled = true;
         UpdateDefaultName(); // v0.1.11：切加载器时同步预填默认版本名（原版 = MC 版本号）
         UpdateCompatHint();  // v0.1.14：兼容说明随加载器切换刷新
 
         // 原版不需要加载器版本；Forbric 走独立安装器（无镜像版本列表）
-        CmbLoaderVersion.ItemsSource = null;
         CmbLoaderVersion.IsEnabled = row.Id is not ("vanilla" or "forbric");
         if (row.Id == "vanilla")
         {
-            CmbLoaderVersion.Items.Clear();
+            TxtStatus.Text = "";
             return;
         }
         if (row.Id == "forbric")
         {
-            CmbLoaderVersion.Items.Clear();
             // Forbric 0.3.1 目前仅支持 Minecraft 26.2
             var ok = _mcVersion == "26.2";
             BtnInstall.IsEnabled = ok;

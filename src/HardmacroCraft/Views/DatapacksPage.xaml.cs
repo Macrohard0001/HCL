@@ -194,12 +194,14 @@ public partial class DatapacksPage : Page
                 .FirstOrDefault(v => v.Files.FirstOrDefault(f => f.Primary != null) != null)
                 ?? versions.FirstOrDefault()
                 ?? throw new Exception(App.Current.TryFindResource("S.Sh.NoVersion") as string ?? "该数据包没有可下载的版本。");
-            var file = primary.Files.FirstOrDefault(f => f.Primary != null) ?? primary.Files[0];
+            var file = primary.Files.FirstOrDefault(f => f.Primary != null)
+                ?? primary.Files.FirstOrDefault()
+                ?? throw new Exception(App.Current.TryFindResource("S.Sh.NoVersion") as string ?? "该版本没有可下载的文件。");
 
-            var dest = Path.Combine(dir, file.Filename);
+            var dest = SafeFileName.Combine(dir, file.Filename);
             if (File.Exists(dest))
             {
-                Log(App.Current.TryFindResource("S.Sh.AlreadyExists") as string ?? "已存在（跳过下载）: " + file.Filename);
+                Log(((App.Current.TryFindResource("S.Sh.AlreadyExists") as string) ?? "已存在（跳过下载）") + ": " + file.Filename);
                 DownloadTaskService.Instance.Complete(task, file.Filename);
                 return;
             }
@@ -218,9 +220,9 @@ public partial class DatapacksPage : Page
             }));
 
             Log($"{App.Current.TryFindResource("S.Sh.Downloading") as string ?? "下载"} {file.Filename} → {dir}");
-            await App.Modrinth.DownloadAsync(file.Url, dest, progress, dlCt);
+            await App.Modrinth.DownloadAsync(file.Url, dest, progress, dlCt, file.Size, file.Sha1);
             DownloadTaskService.Instance.Complete(task, file.Filename);
-            Log(App.Current.TryFindResource("S.Sh.InstallDone") as string ?? "下载完成: " + dest);
+            Log(((App.Current.TryFindResource("S.Sh.InstallDone") as string) ?? "下载完成") + ": " + dest);
             Log(App.Current.TryFindResource("S.Mod.DataDirHint") as string
                 ?? "提示：数据包需放入具体存档的 datapacks 文件夹才会生效。");
         }
@@ -300,15 +302,20 @@ public partial class DatapacksPage : Page
                 ? S("S.Mod.DetailNoDesc") : detail.Body;
             if (!string.IsNullOrEmpty(detail.IconUrl))
             {
-                var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                bmp.UriSource = new Uri(detail.IconUrl);
-                bmp.EndInit();
-                bmp.Freeze();
-                ImgDetailIcon.Source = bmp;
-                ImgDetailIcon.Visibility = Visibility.Visible;
-                IcoDetailFallback.Visibility = Visibility.Collapsed;
+                // 图标加载失败只隐藏图标，不再吞掉整次详情（与 ModsPage 同款）
+                try
+                {
+                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bmp.UriSource = new Uri(detail.IconUrl);
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    ImgDetailIcon.Source = bmp;
+                    ImgDetailIcon.Visibility = Visibility.Visible;
+                    IcoDetailFallback.Visibility = Visibility.Collapsed;
+                }
+                catch { }
             }
             if (!string.IsNullOrEmpty(detail.WebUrl)) _detailUrl = detail.WebUrl;
         }

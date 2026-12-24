@@ -76,7 +76,8 @@
     <!-- v0.16.14：世界探索器引擎（cubiomes P/Invoke，纯逻辑可测）+ native so 随测试输出 -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/CubiomesEngine.cs" Link="Services/CubiomesEngine.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HardmacroCraft/Services/WkdShareLink.cs" Link="Services/WkdShareLink.cs" />
-    <None Include="$(MSBuildThisFileDirectory)../../native/bin/libCubiomes.so" CopyToOutputDirectory="PreserveNewest" Link="libCubiomes.so" />
+    <None Include="$(MSBuildThisFileDirectory)../../native/bin/Cubiomes.dll" CopyToOutputDirectory="PreserveNewest" Link="Cubiomes.dll" Condition="'$(OS)' == 'Windows_NT' and Exists('$(MSBuildThisFileDirectory)../../native/bin/Cubiomes.dll')" />
+    <None Include="$(MSBuildThisFileDirectory)../../native/bin/libCubiomes.so" CopyToOutputDirectory="PreserveNewest" Link="libCubiomes.so" Condition="'$(OS)' != 'Windows_NT' and Exists('$(MSBuildThisFileDirectory)../../native/bin/libCubiomes.so')" />
   </ItemGroup>
 
   <ItemGroup>

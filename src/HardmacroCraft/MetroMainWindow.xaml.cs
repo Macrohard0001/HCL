@@ -182,6 +182,13 @@ public partial class MetroMainWindow : MetroWindow, IBackNavigation
         finally { _suppressNavSelection = false; }
     }
 
+    /// <summary>供其他页面跨页跳回主页（版本管理页「启动」/ 下载页安装完成即启动）。</summary>
+    public void NavigateHome()
+    {
+        SelectNavItemFor(typeof(Views.HomePage));
+        Navigate(typeof(Views.HomePage));
+    }
+
     /// <summary>按类型加载页面（缓存实例；失败落日志，内容区不留白无提示）。</summary>
     private void Navigate(Type pageType)
     {

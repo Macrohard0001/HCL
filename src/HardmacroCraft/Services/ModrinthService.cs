@@ -18,7 +18,7 @@ public class ModrinthService
         DateTimeOffset DateModified, string[] Categories, long Follows, string Source = "modrinth");
 
     public record ModDependency(string ProjectId, string DepType);
-    public record VersionFile(string Url, string Filename, long Size, string? Primary);
+    public record VersionFile(string Url, string Filename, long Size, string? Primary, string? Sha1 = null);
 
     public record ProjectVersion(string Id, string Name, string VersionNumber, string VersionType,
         string[] GameVersions, string[] Loaders, VersionFile[] Files, DateTimeOffset DatePublished,
@@ -79,7 +79,9 @@ public class ModrinthService
                         f.GetProperty("url").GetString() ?? "",
                         f.GetProperty("filename").GetString() ?? "",
                         f.TryGetProperty("size", out var sz) ? sz.GetInt64() : 0,
-                        f.TryGetProperty("primary", out var pr) && pr.ValueKind == JsonValueKind.True ? "1" : null));
+                        f.TryGetProperty("primary", out var pr) && pr.ValueKind == JsonValueKind.True ? "1" : null,
+                        f.TryGetProperty("hashes", out var hs) && hs.TryGetProperty("sha1", out var sh)
+                            && sh.ValueKind == JsonValueKind.String ? sh.GetString() : null));
             var deps = new List<ModDependency>();
             if (v.TryGetProperty("dependencies", out var ds) && ds.ValueKind == JsonValueKind.Array)
                 foreach (var d in ds.EnumerateArray())
@@ -122,9 +124,10 @@ public class ModrinthService
         return null;
     }
 
-    /// <summary>下载文件（v1.7.0 起走 DownloadEngine：临时文件 + 重试 + 大小校验）。</summary>
-    public Task DownloadAsync(string url, string destFile, IProgress<long>? bytes = null, CancellationToken ct = default)
-        => DownloadEngine.DownloadFileAsync(_http, url, destFile, sha1: null, expectedSize: 0,
+    /// <summary>下载文件（v1.7.0 起走 DownloadEngine：临时文件 + 重试 + 大小 / sha1 校验）。</summary>
+    public Task DownloadAsync(string url, string destFile, IProgress<long>? bytes = null, CancellationToken ct = default,
+        long expectedSize = 0, string? sha1 = null)
+        => DownloadEngine.DownloadFileAsync(_http, url, destFile, sha1: sha1, expectedSize: expectedSize,
             byteProgress: bytes, ct: ct);
 
     /// <summary>项目详情统一模型（Modrinth / CurseForge 投影共用，v0.1.5 详情页）。</summary>

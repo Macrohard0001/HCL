@@ -93,16 +93,25 @@ public static class MigrationWindow
                     win.Title, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
                 return;
             }
-            var isolation = AppSettings.Instance.VersionIsolation;
-            var name = LauncherMigrationService.Import(candidate, isolation);
-            var dataMerged = isolation && candidate.DataDir != null;
-            System.Windows.MessageBox.Show(
-                dataMerged
-                    ? string.Format((string)Application.Current.TryFindResource("S.Mig.Done")!, name)
-                    : string.Format((string)Application.Current.TryFindResource("S.Mig.DataSkipped")!, name),
-                win.Title, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
-            onImported(name);
-            win.Close();
+            try
+            {
+                var isolation = AppSettings.Instance.VersionIsolation;
+                var name = LauncherMigrationService.Import(candidate, isolation);
+                var dataMerged = isolation && candidate.DataDir != null;
+                System.Windows.MessageBox.Show(
+                    dataMerged
+                        ? string.Format((string)Application.Current.TryFindResource("S.Mig.Done")!, name)
+                        : string.Format((string)Application.Current.TryFindResource("S.Mig.DataSkipped")!, name),
+                    win.Title, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+                onImported(name);
+                win.Close();
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show(
+                    "导入失败：" + ex.Message,
+                    win.Title, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+            }
         };
 
         var buttons = new StackPanel

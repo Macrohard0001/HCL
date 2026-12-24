@@ -68,7 +68,8 @@ public static class WkdShareLink
             long Z()
             {
                 UlebLast = Uleb();
-                return UlebLast % 2 != 0 ? -(long)((UlebLast + 1) / 2) : (long)(UlebLast / 2);
+                // 不能用 (UlebLast + 1) / 2：seed = long.MinValue 时编码为 ulong.MaxValue，+1 溢出回 0
+                return UlebLast % 2 != 0 ? -(long)(UlebLast / 2) - 1 : (long)(UlebLast / 2);
             }
 
             var flags = Next();

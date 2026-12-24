@@ -217,16 +217,27 @@ public class CurseForgeService
             Dependencies: deps);
     }
 
-    /// <summary>某项目的全部文件（默认每页 50，足够普通项目）。</summary>
+    /// <summary>某项目的全部文件（按 pagination 翻页，上限 20 页 / 1000 条防异常分页死循环）。</summary>
     public async Task<List<CfFile>> GetFilesAsync(int modId, CancellationToken ct = default)
     {
-        using var resp = await _http.SendAsync(
-            Req(HttpMethod.Get, $"{ApiBase}/v1/mods/{modId}/files?pageIndex=0&pageSize=50"), ct);
-        resp.EnsureSuccessStatusCode();
-        var json = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+        const int pageSize = 50;
         var list = new List<CfFile>();
-        foreach (var f in json.GetProperty("data").EnumerateArray())
-            list.Add(ParseFile(f));
+        for (var page = 0; page < 20; page++)
+        {
+            using var resp = await _http.SendAsync(
+                Req(HttpMethod.Get, $"{ApiBase}/v1/mods/{modId}/files?pageIndex={page}&pageSize={pageSize}"), ct);
+            resp.EnsureSuccessStatusCode();
+            var json = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+            var count = 0;
+            foreach (var f in json.GetProperty("data").EnumerateArray())
+            {
+                list.Add(ParseFile(f));
+                count++;
+            }
+            var total = json.TryGetProperty("pagination", out var pg)
+                && pg.TryGetProperty("totalCount", out var tc) && tc.TryGetInt32(out var t) ? t : -1;
+            if (count < pageSize || (total >= 0 && list.Count >= total)) break;
+        }
         return list.OrderByDescending(x => x.DateModified).ToList();
     }
 
@@ -312,7 +323,8 @@ public class CurseForgeService
     public Task DownloadAsync(CfFile file, string destFile, IProgress<long>? bytes = null, CancellationToken ct = default)
     {
         var url = !string.IsNullOrEmpty(file.DownloadUrl) ? file.DownloadUrl! : BuildCdnUrl(file.Id, file.FileName);
-        return DownloadEngine.DownloadFileAsync(_http, url, destFile, sha1: null, expectedSize: 0,
+        return DownloadEngine.DownloadFileAsync(_http, url, destFile, sha1: null,
+            expectedSize: file.Size > 0 ? file.Size : 0,
             byteProgress: bytes, ct: ct);
     }
 }

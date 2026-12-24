@@ -39,7 +39,13 @@ public class AuthService
             }), ct);
         var json = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
         if (!resp.IsSuccessStatusCode)
-            throw new Exception($"设备码申请失败: {json.GetProperty("error_description").GetString()}");
+        {
+            var desc = json.TryGetProperty("error_description", out var ed) && ed.ValueKind == JsonValueKind.String
+                ? ed.GetString() : null;
+            var code = json.TryGetProperty("error", out var er) && er.ValueKind == JsonValueKind.String
+                ? er.GetString() : null;
+            throw new Exception($"设备码申请失败: {(string.IsNullOrWhiteSpace(desc) ? (string.IsNullOrWhiteSpace(code) ? $"HTTP {(int)resp.StatusCode}" : code) : desc)}");
+        }
         return new DeviceCodeResult(
             json.GetProperty("device_code").GetString()!,
             json.GetProperty("user_code").GetString()!,
@@ -72,7 +78,10 @@ public class AuthService
                 {
                     case "authorization_pending": continue;
                     case "slow_down": interval = interval.Add(TimeSpan.FromSeconds(5)); continue;
-                    default: throw new Exception($"登录失败: {json.GetProperty("error_description").GetString()}");
+                    default:
+                        var desc = json.TryGetProperty("error_description", out var ed) && ed.ValueKind == JsonValueKind.String
+                            ? ed.GetString() : null;
+                        throw new Exception($"登录失败: {(string.IsNullOrWhiteSpace(desc) ? code : desc)}");
                 }
             }
             var accessToken = json.GetProperty("access_token").GetString()!;
@@ -143,8 +152,10 @@ public class AuthService
         var mcJson = await mc.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
         var mcToken = mcJson.GetProperty("access_token").GetString()!;
 
-        // Profile
-        var pf = await _http.GetAsync(Endpoints.McProfile, ct);
+        // Profile（必须带 Bearer 令牌，否则恒返 401 被误报为未购买游戏）
+        using var pfReq = new HttpRequestMessage(HttpMethod.Get, Endpoints.McProfile);
+        pfReq.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", mcToken);
+        using var pf = await _http.SendAsync(pfReq, ct);
         if (!pf.IsSuccessStatusCode)
             throw new Exception("该微软账号尚未购买 Minecraft: Java Edition。");
         var pfJson = await pf.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);

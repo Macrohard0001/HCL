@@ -86,8 +86,10 @@ public static class ExplorerFallbackServer
             if (q >= 0) path = path[..q];
             if (path.Length == 0) path = "Explorer.html";
 
-            var file = Path.GetFullPath(Path.Combine(_root!, path));
-            if (!file.StartsWith(Path.GetFullPath(_root!), StringComparison.OrdinalIgnoreCase)
+            var rootFull = Path.GetFullPath(_root!);
+            var rootPrefix = rootFull.EndsWith(Path.DirectorySeparatorChar) ? rootFull : rootFull + Path.DirectorySeparatorChar;
+            var file = Path.GetFullPath(Path.Combine(rootFull, path));
+            if (!file.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)
                 || !File.Exists(file))
             {
                 WriteAll(stream, "404 Not Found", "text/plain", "not found"u8.ToArray());

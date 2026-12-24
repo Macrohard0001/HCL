@@ -34,23 +34,21 @@ public static class LaunchArgs
         if (string.IsNullOrWhiteSpace(input)) return result;
         var cur = new System.Text.StringBuilder();
         var inQuote = false;
-        var hasToken = false;
         foreach (var ch in input)
         {
-            if (ch == '"') { inQuote = !inQuote; hasToken = true; continue; }
+            if (ch == '"') { inQuote = !inQuote; continue; }
             if (!inQuote && char.IsWhiteSpace(ch))
             {
-                if (cur.Length > 0 || hasToken)
+                if (cur.Length > 0)
                 {
                     result.Add(cur.ToString());
                     cur.Clear();
-                    hasToken = false;
                 }
                 continue;
             }
             cur.Append(ch);
         }
-        if (cur.Length > 0 || hasToken) result.Add(cur.ToString());
+        if (cur.Length > 0) result.Add(cur.ToString());
         return result;
     }
 

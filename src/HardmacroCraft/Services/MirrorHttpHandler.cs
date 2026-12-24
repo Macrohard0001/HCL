@@ -109,6 +109,9 @@ public class MirrorHttpHandler : DelegatingHandler
         {
             Content = request.Content,
         };
+        // 保留 Range / User-Agent 等请求头：否则回退官方源时断点续传的 Range 丢失，只能整文件重下
+        foreach (var header in request.Headers)
+            retry.Headers.TryAddWithoutValidation(header.Key, header.Value);
         return await base.SendAsync(retry, ct).ConfigureAwait(false);
     }
 }

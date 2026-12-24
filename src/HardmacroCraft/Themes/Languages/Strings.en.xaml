@@ -998,6 +998,7 @@ Path: {7}</sys:String>
     <sys:String x:Key="S.Tool.WebModeOff">Back to native map.</sys:String>
     <sys:String x:Key="S.Tool.WebBrowserFallback">WebView2 runtime not found; opened the web explorer in your default browser.</sys:String>
     <sys:String x:Key="S.Tool.WebNoRuntime">WebView2 runtime unavailable (preinstalled on Win10/11): {0}</sys:String>
+    <sys:String x:Key="S.Tool.WebLocalFallback">Online explorer failed to load — switched to the built-in offline explorer.</sys:String>
     <sys:String x:Key="S.Tool.SeedWkdTip">Type a numeric seed, or paste a wkd.gg World Explorer share link to import seed / version / dimension / Y automatically.</sys:String>
     <sys:String x:Key="S.Tool.WkdShare">🔗 Share to wkd.gg</sys:String>
     <sys:String x:Key="S.Tool.WkdShareTip">Build a link in the wkd.gg World Explorer share format and copy it — opens the 3D view in your browser.</sys:String>
