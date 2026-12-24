@@ -176,6 +176,20 @@
                             <ui:SymbolIcon Symbol="ArrowMaximize24" FontSize="14" />
                         </ui:Button>
                     </StackPanel>
+                    <!-- v0.20.10：网页模式专属悬浮控制（设置 / 返回原生地图）—— 此时顶栏已收起 -->
+                    <StackPanel x:Name="PnlWebOverlay" Orientation="Horizontal" HorizontalAlignment="Right"
+                                VerticalAlignment="Top" Margin="0,6,8,0" ZIndex="20" Visibility="Collapsed">
+                        <ui:Button Height="30" Width="30" Padding="0"
+                                   Appearance="Transparent" ToolTip="{DynamicResource S.Tool.SeedSettingsTip}"
+                                   Click="BtnSettings_Click">
+                            <ui:SymbolIcon Symbol="Settings24" FontSize="14" />
+                        </ui:Button>
+                        <ui:Button Height="30" Width="30" Padding="0" Margin="6,0,0,0"
+                                   Appearance="Transparent" ToolTip="{DynamicResource S.Tool.WebBackTip}"
+                                   Click="BtnWebMode_Click">
+                            <ui:SymbolIcon Symbol="Map24" FontSize="14" />
+                        </ui:Button>
+                    </StackPanel>
                 </Grid>
 
                 <!-- 右侧面板：Y 滑条 + 出生点 + 结构开关 + 定位 + 导出 -->

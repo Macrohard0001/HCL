@@ -809,6 +809,7 @@
     <sys:String x:Key="S.Tool.SeedWebLangEn">English</sys:String>
     <sys:String x:Key="S.Tool.SeedWebDefault">Enter web explorer by default when opening the tool</sys:String>
     <sys:String x:Key="S.Tool.MiniToggle">Mini</sys:String>
+    <sys:String x:Key="S.Tool.WebBackTip">Back to native map</sys:String>
     <sys:String x:Key="S.Tool.ManualTitle">User manual</sys:String>
     <sys:String x:Key="S.Tool.ManualHint">From setup to modpacks, multiplayer and troubleshooting — full offline manual built in</sys:String>
     <sys:String x:Key="S.Tool.Generate">Generate map</sys:String>

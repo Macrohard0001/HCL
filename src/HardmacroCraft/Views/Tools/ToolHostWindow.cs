@@ -101,8 +101,12 @@ public static class ToolHostWindow
         win.Show();
         // v0.20.0：打开工具窗口后明确切换焦点 —— 此前独立窗口（无 Owner）打开时
         // 主窗口仍保持前台焦点，工具窗口被压在后面，看起来"点了没反应"
-        win.Activate();
-        win.Focus();
+        // v0.20.10：延迟到当前输入处理结束后再切换前台 —— MouseDown 打开窗口时，
+        // 同一次点击的 MouseUp 仍落在主窗口上、会把前台焦点抢回去（用户实测焦点
+        // "没有正确转移"的根因）；Loaded 再补一次兜底（慢机器上调度延迟更久）
+        win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,
+            new Action(() => { win.Activate(); win.Focus(); }));
+        win.Loaded += (_, _) => { win.Activate(); win.Focus(); };
         return win;
     }
 

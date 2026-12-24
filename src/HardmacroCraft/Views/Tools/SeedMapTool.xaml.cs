@@ -134,8 +134,12 @@ public partial class SeedMapTool : UserControl
 
     // ---------- v0.20.8：种子地图设置（网页版语言 / 默认模式） ----------
 
-    private void BtnSettings_Click(object sender, RoutedEventArgs e) =>
+    private void BtnSettings_Click(object sender, RoutedEventArgs e)
+    {
+        // v0.20.10：悬浮按钮与顶栏按钮共用 —— 弹窗跟随鼠标位置（两种模式下都能正确定位）
+        SeedSettingsPopup.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
         SeedSettingsPopup.IsOpen = !SeedSettingsPopup.IsOpen;
+    }
 
     private void CmbWebLang_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -152,10 +156,24 @@ public partial class SeedMapTool : UserControl
         AppSettings.Instance.Save();
     }
 
-    /// <summary>网页版语言应用：仅镜像页注入（自研内置页本身就是中文；在线原站页跨域无法注入）。</summary>
+    /// <summary>v0.20.10：网页模式 = 撑满窗口（工具栏全部收起、边距归零），
+    /// 地图右上角只留悬浮「设置」与「返回原生地图」两个按钮。</summary>
+    private void SetWebChrome(bool web)
+    {
+        var hide = web ? Visibility.Collapsed : Visibility.Visible;
+        TopBar.Visibility = hide;
+        ModeBar.Visibility = hide;
+        BottomBar.Visibility = hide;
+        RootGrid.Margin = web ? new Thickness(0) : new Thickness(16, 10, 16, 8);
+        PnlWebOverlay.Visibility = web ? Visibility.Visible : Visibility.Collapsed;
+        if (!web) ApplyChrome(); // 回原生模式时按小窗 / 沉浸状态恢复
+    }
+
+    /// <summary>网页版语言应用：ExecuteScriptAsync 对任意已加载文档生效（在线原站 / 镜像页均可）；
+    /// 仅跳过自研内置页（本身就是中文）。关闭汉化时清掉注入定时器恢复英文。</summary>
     private void ApplyWebLang()
     {
-        if (WvExplorer.CoreWebView2 is null || !IsMirrorPage()) return;
+        if (WvExplorer.CoreWebView2 is null || IsLocalExplorerPage()) return;
         var lang = AppSettings.Instance.SeedWebLang;
         _ = lang == "zh"
             ? WvExplorer.CoreWebView2.ExecuteScriptAsync(WebLangScript)
@@ -894,9 +912,9 @@ public partial class SeedMapTool : UserControl
         {
             if (WvExplorer.CoreWebView2 is null)
             {
-                var userData = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "HardmacroCraft", "WebView2");
+                // v0.20.10：WebView2 用户数据便携化 —— 缓存 / Cookie / LocalStorage 全部
+                // 落在启动器目录 config/webview2/（跟随文件夹迁移），不再写 %LOCALAPPDATA%
+                var userData = Path.Combine(Services.AppSettings.ConfigDir, "webview2");
                 var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment
                     .CreateAsync(userDataFolder: userData);
                 await WvExplorer.EnsureCoreWebView2Async(env);
@@ -952,6 +970,9 @@ public partial class SeedMapTool : UserControl
                         _ = Inject3dTerrainAsync();
                         return;
                     }
+                    // v0.20.10：在线原站页同样可注入汉化（ExecuteScriptAsync 对任意已加载文档生效，
+                    // 此前误以为跨域不可注入导致汉化开关在在线模式下无效）
+                    if (e.IsSuccess) ApplyWebLang();
                     if (!e.IsSuccess && _usingRemoteExplorer)
                     {
                         NavigateOfflineExplorer();
@@ -972,6 +993,7 @@ public partial class SeedMapTool : UserControl
             SeedMapImage.Visibility = Visibility.Collapsed;
             TxtCursor.Visibility = Visibility.Collapsed;
             _webMode = true;
+            SetWebChrome(true); // v0.20.10：网页模式撑满窗口（顶栏/模式行/图例收起，只留悬浮按钮）
             BtnWebMode.Content = "🗺"; // v0.20.0：切换式按钮 —— 网页模式时图标切为地图
             TxtStatus.Text = _usingRemoteExplorer
                 ? "已连接在线世界探索器（wkd.gg）。"
@@ -1100,6 +1122,7 @@ public partial class SeedMapTool : UserControl
             SeedMapImage.Visibility = Visibility.Visible;
             TxtCursor.Visibility = Visibility.Visible;
             _webMode = false;
+            SetWebChrome(false); // v0.20.10：恢复原生地图的完整工具栏
             BtnWebMode.Content = "🌐"; // v0.20.0：切回原生地图恢复 🌐
             TxtStatus.Text = (string?)TryFindResource("S.Tool.WebModeOff") ?? "已回到原生地图。";
         }

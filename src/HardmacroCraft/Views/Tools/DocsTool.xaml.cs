@@ -16,9 +16,8 @@ public partial class DocsTool : UserControl
         {
             try
             {
-                var userData = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "HardmacroCraft", "WebView2");
+                // v0.20.10：WebView2 用户数据便携化（与种子地图共用 config/webview2/）
+                var userData = System.IO.Path.Combine(Services.AppSettings.ConfigDir, "webview2");
                 var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment
                     .CreateAsync(userDataFolder: userData);
                 await WvDocs.EnsureCoreWebView2Async(env);

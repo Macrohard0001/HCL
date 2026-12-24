@@ -94,7 +94,9 @@ public static class MapViewerWindow
         Services.FluentDialog.SetContent(win, grid); // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭
         win.Show();
         // v0.20.6：独立窗口打开后明确切换焦点（此前生成后窗口被主窗口压在后面）
-        win.Activate();
-        win.Focus();
+        // v0.20.10：延迟切换 —— 同一次点击的 MouseUp 会把前台抢回主窗口
+        win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,
+            new Action(() => { win.Activate(); win.Focus(); }));
+        win.Loaded += (_, _) => { win.Activate(); win.Focus(); };
     }
 }

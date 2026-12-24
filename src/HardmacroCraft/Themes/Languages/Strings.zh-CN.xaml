@@ -809,6 +809,7 @@
     <sys:String x:Key="S.Tool.SeedWebLangEn">English</sys:String>
     <sys:String x:Key="S.Tool.SeedWebDefault">打开工具时默认进入网页探索器</sys:String>
     <sys:String x:Key="S.Tool.MiniToggle">迷你</sys:String>
+    <sys:String x:Key="S.Tool.WebBackTip">返回原生地图</sys:String>
     <sys:String x:Key="S.Tool.ManualTitle">使用手册</sys:String>
     <sys:String x:Key="S.Tool.ManualHint">从下载安装到整合包、联机、排错 —— 内置完整离线手册，无需联网即可查阅</sys:String>
     <sys:String x:Key="S.Tool.Generate">生成地图</sys:String>

@@ -115,9 +115,10 @@ public static class ScreenshotViewerWindow
         // v0.16.19：预挂载已移除 —— SetContent 会以 Grid 重新承载 grid
         Services.FluentDialog.SetContent(win, grid); // v0.16.16：统一标题栏（含关闭按钮）+ Esc 关闭
         win.Show();
-        // v0.20.6：打开后抢回前台焦点
-        win.Activate();
-        win.Focus();
+        // v0.20.6：打开后抢回前台焦点；v0.20.10：延迟切换（MouseUp 抢前台问题同款）
+        win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,
+            new Action(() => { win.Activate(); win.Focus(); }));
+        win.Loaded += (_, _) => { win.Activate(); win.Focus(); };
     }
 
     /// <summary>单个缩略图条目：图 + 文件名 / 修改时间两行说明，双击系统查看器打开。</summary>
